@@ -264,14 +264,14 @@ const WelcomeSection = ({ interviewer }) => (
     initial={{ opacity: 0, y: 12 }}
     animate={{ opacity: 1, y: 0 }}
     transition={{ duration: 0.4 }}
-    className="relative overflow-hidden rounded-2xl bg-linear-to-br from-(--indigo-deep) via-(--ink) to-[#1B1440] text-white p-5 sm:p-6"
+    className="relative overflow-hidden rounded-2xl bg-linear-to-br from-(--indigo-deep) via-(--ink) to-[#1B1440] text-white p-6 sm:p-8"
   >
     <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-(--teal)/20 blur-3xl" />
     <div className="absolute -left-10 -bottom-16 w-56 h-56 rounded-full bg-(--indigo)/30 blur-3xl" />
 
-    <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+    <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-6">
       <div>
-        <p className="ih-mono text-[15px] tracking-widest uppercase text-teal-300 mb-2">
+        <p className="ih-mono text-[11px] tracking-widest uppercase text-teal-300 mb-2">
           Welcome
         </p>
         <h1 className="ih-display text-2xl sm:text-3xl font-bold">
@@ -292,7 +292,7 @@ const WelcomeSection = ({ interviewer }) => (
         </div>
       </div>
 
-      <div className="flex items-center gap-3 bg-white/10 rounded-2xl px-4 py-3 backdrop-blur-sm border border-white/10 self-start">
+      <div className="flex items-center gap-4 bg-white/10 rounded-2xl px-5 py-4 backdrop-blur-sm border border-white/10 self-start">
         <Avatar
           src={CURRENT_USER.photoUrl}
           name={CURRENT_USER.name}
@@ -665,44 +665,31 @@ function NotificationsPanel() {
 
 /* ---------------------------------- Footer --------------------------------- */
 
-function Footer() {
-  return (
-    <footer className="border-t border-slate-200 mt-10">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
-          <div className="h-6 w-6 rounded-md bg-indigo-600 flex items-center justify-center">
-            <span className="ih-display text-white font-bold text-[10px]">
-              IH
-            </span>
-          </div>
-          <span className="text-sm text-slate-500">
-            © 2026 InterviewHub. All rights reserved.
-          </span>
-        </div>
-        <div className="flex items-center gap-5 text-sm text-slate-500">
-          <a
-            href="#"
-            className="hover:text-indigo-600 transition-colors duration-200"
-          >
-            Help Center
-          </a>
-          <a
-            href="#"
-            className="hover:text-indigo-600 transition-colors duration-200"
-          >
-            Privacy
-          </a>
-          <a
-            href="#"
-            className="hover:text-indigo-600 transition-colors duration-200"
-          >
-            Terms
-          </a>
-        </div>
+const Footer = () => (
+  <footer className="border-t border-(--line) mt-10">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="flex items-center gap-2">
+        <span className="font-display text-xl font-medium tracking-tight text-[#1B1E3D]">
+          Interview<span className="text-[#4A52A8]">Hub</span>
+        </span>
       </div>
-    </footer>
-  );
-}
+      <p className="text-xs text-(--muted)">
+        © 2026 InterviewHub. All rights reserved.
+      </p>
+      <div className="flex items-center gap-5 text-xs text-(--muted)">
+        <a href="#" className="hover:text-(--indigo) transition-colors">
+          Help center
+        </a>
+        <a href="#" className="hover:text-(--indigo) transition-colors">
+          Privacy
+        </a>
+        <a href="#" className="hover:text-(--indigo) transition-colors">
+          Terms
+        </a>
+      </div>
+    </div>
+  </footer>
+);
 
 /* ---------------------------------- Page ----------------------------------- */
 
@@ -717,10 +704,10 @@ export default function CandidateDashboard() {
         className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6"
       >
         <WelcomeSection />
+
         <StatsGrid />
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Main column */}
           <div className="lg:col-span-2 space-y-6">
             <UpcomingInterviewCard />
             <BrowseInterviewers />
@@ -728,12 +715,12 @@ export default function CandidateDashboard() {
             <RecentFeedback />
           </div>
 
-          {/* Side column */}
           <div id="profile" className="space-y-6">
             <ProfileCompletionCard />
             <NotificationsPanel />
           </div>
         </div>
+        <Footer />
       </main>
     </div>
   );

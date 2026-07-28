@@ -239,7 +239,7 @@ const cx = (...cls) => cls.filter(Boolean).join(" ");
 const Card = ({ className, children, ...rest }) => (
   <div
     className={cx(
-      "bg-white rounded-2xl border border-[var(--line)]",
+      "bg-white rounded-2xl border border-(--line)",
       "shadow-[0_1px_2px_rgba(15,22,49,0.04)]",
       className,
     )}
@@ -253,13 +253,11 @@ const SectionHeader = ({ eyebrow, title, action }) => (
   <div className="flex items-end justify-between mb-4">
     <div>
       {eyebrow && (
-        <p className="ih-mono text-[11px] tracking-widest uppercase text-[var(--teal)] mb-1">
+        <p className="ih-mono text-[11px] tracking-widest uppercase text-(--teal) mb-1">
           {eyebrow}
         </p>
       )}
-      <h2 className="ih-display text-lg font-semibold text-[var(--ink)]">
-        {title}
-      </h2>
+      <h2 className="ih-display text-lg font-semibold text-(--ink)">{title}</h2>
     </div>
     {action}
   </div>
@@ -334,14 +332,14 @@ const Avatar = ({ src, name, size = 40 }) => {
         src={src}
         alt={name}
         style={{ width: size, height: size }}
-        className="rounded-full object-cover border border-[var(--line)]"
+        className="rounded-full object-cover border border-(--line)"
       />
     );
   }
   return (
     <div
       style={{ width: size, height: size }}
-      className="rounded-full bg-[var(--indigo-deep)] text-white flex items-center justify-center text-sm font-semibold"
+      className="rounded-full bg-(--indigo-deep) text-white flex items-center justify-center text-sm font-semibold"
     >
       {initials}
     </div>
@@ -356,7 +354,7 @@ const RatingStars = ({ value }) => (
         size={14}
         className={
           i <= Math.round(value)
-            ? "fill-[var(--amber)] text-[var(--amber)]"
+            ? "fill-(--amber) text-(--amber)"
             : "text-slate-200"
         }
       />
@@ -390,22 +388,21 @@ const WelcomeSection = ({ interviewer }) => (
     initial={{ opacity: 0, y: 12 }}
     animate={{ opacity: 1, y: 0 }}
     transition={{ duration: 0.4 }}
-    className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[var(--indigo-deep)] via-[var(--ink)] to-[#1B1440] text-white p-6 sm:p-8"
+    className="relative overflow-hidden rounded-2xl bg-linear-to-br from-(--indigo-deep) via-(--ink) to-[#1B1440] text-white p-6 sm:p-8"
   >
-    <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-[var(--teal)]/20 blur-3xl" />
-    <div className="absolute -left-10 -bottom-16 w-56 h-56 rounded-full bg-[var(--indigo)]/30 blur-3xl" />
+    <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-(--teal)/20 blur-3xl" />
+    <div className="absolute -left-10 -bottom-16 w-56 h-56 rounded-full bg-(--indigo)/30 blur-3xl" />
 
     <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-6">
       <div>
         <p className="ih-mono text-[11px] tracking-widest uppercase text-teal-300 mb-2">
-          Welcome back
+          Welcome
         </p>
         <h1 className="ih-display text-2xl sm:text-3xl font-bold">
-          Good to see you, {interviewer.name.split(" ")[0]}
+          Good Evening, {interviewer.name.split(" ")[0]}
         </h1>
         <p className="text-white/70 text-sm mt-2 max-w-lg">
-          You're helping shape careers, one interview at a time. Keep the
-          momentum going — candidates are counting on your feedback this week.
+          Conduct interviews, mentor candidates, and help shape future careers.
         </p>
         <div className="flex flex-wrap items-center gap-2 mt-4">
           <Badge tone="teal" className="bg-white/10 text-teal-200">
@@ -424,10 +421,7 @@ const WelcomeSection = ({ interviewer }) => (
           <p className="font-semibold">{interviewer.name}</p>
           <p className="text-xs text-white/60">{interviewer.title}</p>
           <div className="flex items-center gap-1 mt-1">
-            <Star
-              size={12}
-              className="fill-[var(--amber)] text-[var(--amber)]"
-            />
+            <Star size={12} className="fill-(--amber) text-(--amber)" />
             <span className="text-xs font-medium">{interviewer.rating}</span>
           </div>
         </div>
@@ -457,8 +451,8 @@ const StatCard = ({ icon: Icon, label, value, accent, delay }) => (
         </div>
         <ArrowUpRight size={14} className="text-slate-300" />
       </div>
-      <p className="ih-display text-2xl font-bold text-[var(--ink)]">{value}</p>
-      <p className="text-xs text-[var(--muted)] mt-1">{label}</p>
+      <p className="ih-display text-2xl font-bold text-(--ink)">{value}</p>
+      <p className="text-xs text-(--muted) mt-1">{label}</p>
     </Card>
   </motion.div>
 );
@@ -506,12 +500,12 @@ const StatsGrid = ({ stats }) => {
 const ProfileCard = ({ interviewer, onEdit }) => (
   <Card className="p-6">
     <div className="flex items-center justify-between mb-5">
-      <p className="ih-mono text-[11px] tracking-widest uppercase text-[var(--teal)]">
+      <p className="ih-mono text-[11px] tracking-widest uppercase text-(--teal)">
         My profile
       </p>
       <button
         onClick={onEdit}
-        className="text-[var(--muted)] hover:text-[var(--indigo)] transition-colors"
+        className="text-(--muted) hover:text-(--indigo) transition-colors"
         aria-label="Edit profile"
       >
         <Pencil size={15} />
@@ -524,16 +518,16 @@ const ProfileCard = ({ interviewer, onEdit }) => (
         {interviewer.verified && (
           <BadgeCheck
             size={20}
-            className="absolute -bottom-1 -right-1 text-[var(--teal)] bg-white rounded-full"
+            className="absolute -bottom-1 -right-1 text-(--teal) bg-white rounded-full"
           />
         )}
       </div>
       <h3 className="ih-display font-semibold text-base mt-3">
         {interviewer.name}
       </h3>
-      <p className="text-xs text-[var(--muted)]">{interviewer.title}</p>
+      <p className="text-xs text-(--muted)">{interviewer.title}</p>
 
-      <div className="flex items-center gap-3 mt-3 text-xs text-[var(--muted)]">
+      <div className="flex items-center gap-3 mt-3 text-xs text-(--muted)">
         <span className="flex items-center gap-1">
           <Briefcase size={12} /> {interviewer.company}
         </span>
@@ -544,25 +538,25 @@ const ProfileCard = ({ interviewer, onEdit }) => (
 
       <div className="flex items-center gap-1 mt-2">
         <RatingStars value={interviewer.rating} />
-        <span className="text-xs text-[var(--muted)] ml-1">
+        <span className="text-xs text-(--muted) ml-1">
           {interviewer.rating} rating
         </span>
       </div>
     </div>
 
-    <div className="h-px bg-[var(--line)] my-5" />
+    <div className="h-px bg-(--line) my-5" />
 
     <div className="mb-4">
-      <p className="text-[11px] font-semibold text-[var(--muted)] uppercase tracking-wide mb-2">
+      <p className="text-[11px] font-semibold text-(--muted) uppercase tracking-wide mb-2">
         Experience
       </p>
-      <p className="text-sm text-[var(--ink)]">
+      <p className="text-sm text-(--ink)">
         {interviewer.experienceYears} years in the industry
       </p>
     </div>
 
     <div className="mb-4">
-      <p className="text-[11px] font-semibold text-[var(--muted)] uppercase tracking-wide mb-2">
+      <p className="text-[11px] font-semibold text-(--muted) uppercase tracking-wide mb-2">
         Skills
       </p>
       <div className="flex flex-wrap gap-1.5">
@@ -575,10 +569,10 @@ const ProfileCard = ({ interviewer, onEdit }) => (
     </div>
 
     <div className="mb-5">
-      <p className="text-[11px] font-semibold text-[var(--muted)] uppercase tracking-wide mb-2">
+      <p className="text-[11px] font-semibold text-(--muted) uppercase tracking-wide mb-2">
         Bio
       </p>
-      <p className="text-sm text-[var(--muted)] leading-relaxed">
+      <p className="text-sm text-(--muted) leading-relaxed">
         {interviewer.bio}
       </p>
     </div>
@@ -605,18 +599,16 @@ const UpcomingInterviews = ({ interviews }) => (
           initial={{ opacity: 0, x: -8 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.3, delay: i * 0.04 }}
-          className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 p-4 rounded-xl border border-[var(--line)] hover:border-indigo-200 hover:bg-indigo-50/30 transition-colors"
+          className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 p-4 rounded-xl border border-(--line) hover:border-indigo-200 hover:bg-indigo-50/30 transition-colors"
         >
           <Avatar name={iv.candidateName} size={42} />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-[var(--ink)] truncate">
+            <p className="text-sm font-semibold text-(--ink) truncate">
               {iv.candidateName}
             </p>
-            <p className="text-xs text-[var(--muted)] truncate">
-              {iv.targetRole}
-            </p>
+            <p className="text-xs text-(--muted) truncate">{iv.targetRole}</p>
           </div>
-          <div className="flex items-center gap-4 text-xs text-[var(--muted)]">
+          <div className="flex items-center gap-4 text-xs text-(--muted)">
             <span className="flex items-center gap-1 ih-mono">
               <CalendarClock size={13} /> {formatDate(iv.date)}
             </span>
@@ -659,15 +651,15 @@ const BookingRequests = ({ requests, onAccept, onReject }) => (
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, delay: i * 0.05 }}
-            className="p-4 rounded-xl border border-[var(--line)] hover:shadow-md transition-shadow flex flex-col gap-3"
+            className="p-4 rounded-xl border border-(--line) hover:shadow-md transition-shadow flex flex-col gap-3"
           >
             <div className="flex items-center gap-3">
               <Avatar name={req.candidateName} size={38} />
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-[var(--ink)] truncate">
+                <p className="text-sm font-semibold text-(--ink) truncate">
                   {req.candidateName}
                 </p>
-                <p className="text-xs text-[var(--muted)] truncate">
+                <p className="text-xs text-(--muted) truncate">
                   {req.targetRole}
                 </p>
               </div>
@@ -730,7 +722,7 @@ const SlotManagement = ({ slots, onAddSlot, onDeleteSlot }) => {
 
       <div className="grid sm:grid-cols-2 gap-6">
         <div>
-          <p className="text-xs font-semibold text-[var(--muted)] uppercase tracking-wide mb-3">
+          <p className="text-xs font-semibold text-(--muted) uppercase tracking-wide mb-3">
             Available ({available.length})
           </p>
           <div className="space-y-2">
@@ -755,7 +747,7 @@ const SlotManagement = ({ slots, onAddSlot, onDeleteSlot }) => {
         </div>
 
         <div>
-          <p className="text-xs font-semibold text-[var(--muted)] uppercase tracking-wide mb-3">
+          <p className="text-xs font-semibold text-(--muted) uppercase tracking-wide mb-3">
             Booked ({booked.length})
           </p>
           <div className="space-y-2">
@@ -791,16 +783,16 @@ const RecentFeedback = ({ feedback }) => (
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, delay: i * 0.05 }}
-          className="p-4 rounded-xl border border-[var(--line)] hover:bg-[var(--canvas)] transition-colors"
+          className="p-4 rounded-xl border border-(--line) hover:bg-(--canvas) transition-colors"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <Avatar name={fb.candidateName} size={36} />
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-[var(--ink)] truncate">
+                <p className="text-sm font-semibold text-(--ink) truncate">
                   {fb.candidateName}
                 </p>
-                <p className="text-xs text-[var(--muted)] truncate">
+                <p className="text-xs text-(--muted) truncate">
                   {fb.targetRole}
                 </p>
               </div>
@@ -812,7 +804,7 @@ const RecentFeedback = ({ feedback }) => (
               </p>
             </div>
           </div>
-          <p className="text-sm text-[var(--muted)] leading-relaxed mt-3">
+          <p className="text-sm text-(--muted) leading-relaxed mt-3">
             {fb.summary}
           </p>
         </motion.div>
@@ -857,7 +849,7 @@ const QuickActions = ({ onAction }) => {
             whileHover={{ y: -2 }}
             whileTap={{ scale: 0.97 }}
             onClick={() => onAction(key)}
-            className="flex flex-col items-start gap-2.5 p-4 rounded-xl border border-[var(--line)] text-left hover:shadow-md transition-shadow"
+            className="flex flex-col items-start gap-2.5 p-4 rounded-xl border border-(--line) text-left hover:shadow-md transition-shadow"
           >
             <div
               className="w-9 h-9 rounded-lg flex items-center justify-center"
@@ -865,7 +857,7 @@ const QuickActions = ({ onAction }) => {
             >
               <Icon size={16} style={{ color: accent }} />
             </div>
-            <span className="text-xs font-semibold text-[var(--ink)] leading-tight">
+            <span className="text-xs font-semibold text-(--ink) leading-tight">
               {label}
             </span>
           </motion.button>
@@ -886,19 +878,17 @@ const NotificationsPanel = ({ notifications }) => (
       {notifications.map((n) => (
         <div
           key={n.id}
-          className="flex items-start gap-3 px-2 py-2.5 rounded-lg hover:bg-[var(--canvas)] transition-colors"
+          className="flex items-start gap-3 px-2 py-2.5 rounded-lg hover:bg-(--canvas) transition-colors"
         >
           <span
             className={cx(
               "mt-1.5 w-1.5 h-1.5 rounded-full shrink-0",
-              n.unread ? "bg-[var(--indigo)]" : "bg-slate-200",
+              n.unread ? "bg-(--indigo)" : "bg-slate-200",
             )}
           />
           <div className="min-w-0">
-            <p className="text-[13px] font-medium text-[var(--ink)]">
-              {n.title}
-            </p>
-            <p className="text-xs text-[var(--muted)] mt-0.5">{n.detail}</p>
+            <p className="text-[13px] font-medium text-(--ink)">{n.title}</p>
+            <p className="text-xs text-(--muted) mt-0.5">{n.detail}</p>
             <p className="ih-mono text-[10px] text-slate-400 mt-1">{n.time}</p>
           </div>
         </div>
@@ -913,11 +903,11 @@ const NotificationsPanel = ({ notifications }) => (
 
 const EmptyState = ({ icon: Icon, title, detail }) => (
   <div className="flex flex-col items-center justify-center text-center py-10 px-4">
-    <div className="w-12 h-12 rounded-full bg-[var(--canvas)] flex items-center justify-center mb-3">
-      <Icon size={20} className="text-[var(--muted)]" />
+    <div className="w-12 h-12 rounded-full bg-(--canvas) flex items-center justify-center mb-3">
+      <Icon size={20} className="text-(--muted)" />
     </div>
-    <p className="text-sm font-semibold text-[var(--ink)]">{title}</p>
-    <p className="text-xs text-[var(--muted)] mt-1 max-w-xs">{detail}</p>
+    <p className="text-sm font-semibold text-(--ink)">{title}</p>
+    <p className="text-xs text-(--muted) mt-1 max-w-xs">{detail}</p>
   </div>
 );
 
@@ -926,27 +916,24 @@ const EmptyState = ({ icon: Icon, title, detail }) => (
  * ------------------------------------------------------------------------- */
 
 const Footer = () => (
-  <footer className="border-t border-[var(--line)] mt-10">
+  <footer className="border-t border-(--line) mt-10">
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
       <div className="flex items-center gap-2">
-        <div className="w-6 h-6 rounded-md bg-gradient-to-br from-[var(--indigo)] to-[var(--indigo-deep)] flex items-center justify-center">
-          <Sparkles size={12} className="text-white" />
-        </div>
-        <span className="ih-display text-sm font-semibold text-[var(--ink)]">
-          InterviewHub
+        <span className="font-display text-xl font-medium tracking-tight text-[#1B1E3D]">
+          Interview<span className="text-[#4A52A8]">Hub</span>
         </span>
       </div>
-      <p className="text-xs text-[var(--muted)]">
+      <p className="text-xs text-(--muted)">
         © 2026 InterviewHub. All rights reserved.
       </p>
-      <div className="flex items-center gap-5 text-xs text-[var(--muted)]">
-        <a href="#" className="hover:text-[var(--indigo)] transition-colors">
+      <div className="flex items-center gap-5 text-xs text-(--muted)">
+        <a href="#" className="hover:text-(--indigo) transition-colors">
           Help center
         </a>
-        <a href="#" className="hover:text-[var(--indigo)] transition-colors">
+        <a href="#" className="hover:text-(--indigo) transition-colors">
           Privacy
         </a>
-        <a href="#" className="hover:text-[var(--indigo)] transition-colors">
+        <a href="#" className="hover:text-(--indigo) transition-colors">
           Terms
         </a>
       </div>
@@ -1074,9 +1061,13 @@ export default function InterviewerDashboard() {
   return (
     <div className="ih-root min-h-screen">
       <FontLoader />
-      <Navbar />;
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <Navbar />
+      <main
+        id="dashboard"
+        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6"
+      >
         <WelcomeSection interviewer={interviewer} />
+
         <StatsGrid stats={stats} />
 
         <div className="grid lg:grid-cols-3 gap-6 items-start">
@@ -1104,20 +1095,21 @@ export default function InterviewerDashboard() {
             <NotificationsPanel notifications={notifications} />
           </div>
         </div>
+
+        <Footer />
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 20 }}
+              className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-(--ink) text-white text-sm px-4 py-2.5 rounded-xl shadow-lg z-50"
+            >
+              {toast}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </main>
-      <Footer />
-      <AnimatePresence>
-        {toast && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 20 }}
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-[var(--ink)] text-white text-sm px-4 py-2.5 rounded-xl shadow-lg z-50"
-          >
-            {toast}
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }
