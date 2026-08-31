@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { NavLink } from "react-router-dom";
+import { toast } from "react-hot-toast";
 import {
   LayoutDashboard,
   CalendarClock,
@@ -25,9 +27,20 @@ import {
   BadgeCheck,
   ArrowUpRight,
   X,
+  CheckCircleIcon,
+  Upload,
+  Zap,
+  Target,
 } from "lucide-react";
 import Navbar from "../../components/Navbar";
-
+import { useAuth } from "../../context/AuthContext";
+import { getMyProfile } from "../../services/api/profileService";
+import {
+  getMySlots,
+  createSlot,
+  deleteSlot,
+} from "../../services/api/interviewerService";
+import Slots from "./Slots";
 const FontLoader = () => (
   <style>{`
 
@@ -54,6 +67,13 @@ const FontLoader = () => (
     .ih-scrollbar::-webkit-scrollbar-track { background: transparent; }
   `}</style>
 );
+
+const PROFILE_TASKS = [
+  { id: "photo", label: "Upload photo", done: false, icon: Upload },
+  { id: "resume", label: "Upload resume", done: false, icon: FileText },
+  { id: "skills", label: "Add skills", done: false, icon: Zap },
+  { id: "role", label: "Add target role", done: false, icon: Target },
+];
 
 const DUMMY = {
   interviewer: {
@@ -317,15 +337,15 @@ const Badge = ({ tone = "indigo", children, className }) => {
 };
 
 const Avatar = ({ src, name, size = 40 }) => {
-  const initials = useMemo(
-    () =>
-      name
-        .split(" ")
-        .map((n) => n[0])
-        .slice(0, 2)
-        .join(""),
-    [name],
-  );
+  const initials = useMemo(() => {
+    if (!name) return "";
+
+    return name
+      .split(" ")
+      .map((n) => n[0])
+      .slice(0, 2)
+      .join("");
+  }, [name]);
   if (src) {
     return (
       <img
@@ -383,7 +403,7 @@ const NAV_LINKS = [
  * Welcome Section
  * ------------------------------------------------------------------------- */
 
-const WelcomeSection = ({ interviewer }) => (
+const WelcomeSection = ({ currentUser }) => (
   <motion.div
     initial={{ opacity: 0, y: 12 }}
     animate={{ opacity: 1, y: 0 }}
@@ -399,30 +419,38 @@ const WelcomeSection = ({ interviewer }) => (
           Welcome
         </p>
         <h1 className="ih-display text-2xl sm:text-3xl font-bold">
-          Good Evening, {interviewer.name.split(" ")[0]}
+          Good Evening, {currentUser?.fullName?.split(" ")[0]}
         </h1>
         <p className="text-white/70 text-sm mt-2 max-w-lg">
           Conduct interviews, mentor candidates, and help shape future careers.
         </p>
         <div className="flex flex-wrap items-center gap-2 mt-4">
           <Badge tone="teal" className="bg-white/10 text-teal-200">
-            <Briefcase size={12} /> {interviewer.company}
+            <Briefcase size={12} /> {currentUser?.interviewerProfile?.company}
           </Badge>
           <Badge tone="indigo" className="bg-white/10 text-indigo-100">
-            <TrendingUp size={12} /> {interviewer.experienceYears} yrs
-            experience
+            <TrendingUp size={12} />{" "}
+            {currentUser?.interviewerProfile?.yearsOfExperience} yrs experience
           </Badge>
         </div>
       </div>
 
       <div className="flex items-center gap-4 bg-white/10 rounded-2xl px-5 py-4 backdrop-blur-sm border border-white/10 self-start">
-        <Avatar src={interviewer.photoUrl} name={interviewer.name} size={56} />
+        <Avatar
+          src={currentUser?.avatar}
+          name={currentUser?.fullName}
+          size={56}
+        />
         <div>
-          <p className="font-semibold">{interviewer.name}</p>
-          <p className="text-xs text-white/60">{interviewer.title}</p>
+          <p className="font-semibold">{currentUser?.fullName}</p>
+          <p className="text-xs text-white/60">
+            {currentUser?.interviewerProfile?.designation}
+          </p>
           <div className="flex items-center gap-1 mt-1">
             <Star size={12} className="fill-(--amber) text-(--amber)" />
-            <span className="text-xs font-medium">{interviewer.rating}</span>
+            <span className="text-xs font-medium">
+              {currentUser?.interviewerProfile?.rating}
+            </span>
           </div>
         </div>
       </div>
@@ -497,91 +525,72 @@ const StatsGrid = ({ stats }) => {
  * Profile Card
  * ------------------------------------------------------------------------- */
 
-const ProfileCard = ({ interviewer, onEdit }) => (
-  <Card className="p-6">
-    <div className="flex items-center justify-between mb-5">
-      <p className="ih-mono text-[11px] tracking-widest uppercase text-(--teal)">
-        My profile
-      </p>
-      <button
-        onClick={onEdit}
-        className="text-(--muted) hover:text-(--indigo) transition-colors"
-        aria-label="Edit profile"
+function ProfileCompletionCard({ currentUser }) {
+  const completedFields = [
+    currentUser?.profile?.avatar,
+    currentUser?.profile?.phone,
+    currentUser?.profile?.bio,
+    currentUser?.candidateProfile?.degree,
+    currentUser?.candidateProfile?.college,
+    currentUser?.candidateProfile?.experience,
+    currentUser?.candidateProfile?.resumeUrl,
+    currentUser?.candidateProfile?.skills?.length > 0,
+  ].filter(Boolean).length;
+
+  const profileCompletion = Math.round((completedFields / 8) * 100);
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200 p-5">
+      <div className="flex items-center justify-between">
+        <h3 className="ih-display font-semibold text-slate-900">
+          Complete your profile
+        </h3>
+        <span className="text-sm font-bold text-indigo-600">
+          {profileCompletion}%
+        </span>
+      </div>
+
+      <div className="mt-3 h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+        <div
+          className="h-full rounded-full bg-indigo-600 transition-all duration-500"
+          style={{ width: `${profileCompletion}%` }}
+        />
+      </div>
+
+      <ul className="mt-4 space-y-2">
+        {PROFILE_TASKS.map((task) => {
+          const Icon = task.icon;
+          return (
+            <li key={task.id} className="flex items-center gap-2.5 text-sm">
+              <span
+                className={`h-6 w-6 rounded-full flex items-center justify-center shrink-0 ${
+                  task.done
+                    ? "bg-emerald-50 text-emerald-600"
+                    : "bg-slate-100 text-slate-400"
+                }`}
+              >
+                {task.done ? <CheckCircle2 size={13} /> : <Icon size={12} />}
+              </span>
+              <span
+                className={
+                  task.done ? "text-slate-400 line-through" : "text-slate-600"
+                }
+              >
+                {task.label}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+
+      <NavLink
+        to="/candidateprofile"
+        className="mt-5 w-full flex items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-600 text-sm font-semibold py-2.5 hover:bg-indigo-100 transition-colors duration-200"
       >
-        <Pencil size={15} />
-      </button>
+        <CheckCircleIcon size={14} /> Complete your profile
+      </NavLink>
     </div>
-
-    <div className="flex flex-col items-center text-center">
-      <div className="relative">
-        <Avatar src={interviewer.photoUrl} name={interviewer.name} size={80} />
-        {interviewer.verified && (
-          <BadgeCheck
-            size={20}
-            className="absolute -bottom-1 -right-1 text-(--teal) bg-white rounded-full"
-          />
-        )}
-      </div>
-      <h3 className="ih-display font-semibold text-base mt-3">
-        {interviewer.name}
-      </h3>
-      <p className="text-xs text-(--muted)">{interviewer.title}</p>
-
-      <div className="flex items-center gap-3 mt-3 text-xs text-(--muted)">
-        <span className="flex items-center gap-1">
-          <Briefcase size={12} /> {interviewer.company}
-        </span>
-        <span className="flex items-center gap-1">
-          <MapPin size={12} /> {interviewer.location}
-        </span>
-      </div>
-
-      <div className="flex items-center gap-1 mt-2">
-        <RatingStars value={interviewer.rating} />
-        <span className="text-xs text-(--muted) ml-1">
-          {interviewer.rating} rating
-        </span>
-      </div>
-    </div>
-
-    <div className="h-px bg-(--line) my-5" />
-
-    <div className="mb-4">
-      <p className="text-[11px] font-semibold text-(--muted) uppercase tracking-wide mb-2">
-        Experience
-      </p>
-      <p className="text-sm text-(--ink)">
-        {interviewer.experienceYears} years in the industry
-      </p>
-    </div>
-
-    <div className="mb-4">
-      <p className="text-[11px] font-semibold text-(--muted) uppercase tracking-wide mb-2">
-        Skills
-      </p>
-      <div className="flex flex-wrap gap-1.5">
-        {interviewer.skills.map((skill) => (
-          <Badge key={skill} tone="indigo">
-            {skill}
-          </Badge>
-        ))}
-      </div>
-    </div>
-
-    <div className="mb-5">
-      <p className="text-[11px] font-semibold text-(--muted) uppercase tracking-wide mb-2">
-        Bio
-      </p>
-      <p className="text-sm text-(--muted) leading-relaxed">
-        {interviewer.bio}
-      </p>
-    </div>
-
-    <Button variant="ghost" className="w-full" onClick={onEdit}>
-      <Pencil size={14} /> Edit profile
-    </Button>
-  </Card>
-);
+  );
+}
 
 /* ---------------------------------------------------------------------------
  * Upcoming Interviews
@@ -704,6 +713,29 @@ const BookingRequests = ({ requests, onAccept, onReject }) => (
  * Slot Management
  * ------------------------------------------------------------------------- */
 
+const formatSlotTime = (startTime, endTime) => {
+  const start = new Date(startTime);
+  const end = new Date(endTime);
+
+  const date = start.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+
+  const startTimeFormatted = start.toLocaleTimeString("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+  const endTimeFormatted = end.toLocaleTimeString("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+  return `${date} · ${startTimeFormatted} - ${endTimeFormatted}`;
+};
+
 const SlotManagement = ({ slots, onAddSlot, onDeleteSlot }) => {
   const available = slots.filter((s) => s.status === "Available");
   const booked = slots.filter((s) => s.status === "Booked");
@@ -715,55 +747,189 @@ const SlotManagement = ({ slots, onAddSlot, onDeleteSlot }) => {
         title="Slot management"
         action={
           <Button size="sm" variant="primary" onClick={onAddSlot}>
-            <Plus size={14} /> Add slot
+            <Plus size={20} />
+            Add slot
           </Button>
         }
       />
 
-      <div className="grid sm:grid-cols-2 gap-6">
-        <div>
-          <p className="text-xs font-semibold text-(--muted) uppercase tracking-wide mb-3">
-            Available ({available.length})
-          </p>
-          <div className="space-y-2">
-            {available.map((slot) => (
-              <div
-                key={slot.id}
-                className="flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-teal-50/60 border border-teal-100"
-              >
-                <span className="ih-mono text-xs text-teal-800">
-                  {formatDate(slot.date)} · {slot.time}
-                </span>
-                <button
-                  onClick={() => onDeleteSlot(slot.id)}
-                  className="text-teal-700/60 hover:text-rose-500 transition-colors"
-                  aria-label="Delete slot"
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            ))}
+      {/* Slot Summary */}
+      <div className="grid grid-cols-2 gap-3 mb-6">
+        <div className="rounded-xl bg-teal-50 border border-teal-100 p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium text-teal-700">Available</p>
+              <p className="text-2xl font-bold text-teal-900 mt-1">
+                {available.length}
+              </p>
+            </div>
+
+            <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center">
+              <CalendarClock size={18} className="text-teal-600" />
+            </div>
           </div>
         </div>
 
-        <div>
-          <p className="text-xs font-semibold text-(--muted) uppercase tracking-wide mb-3">
-            Booked ({booked.length})
-          </p>
-          <div className="space-y-2">
-            {booked.map((slot) => (
+        <div className="rounded-xl bg-indigo-50 border border-indigo-100 p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium text-indigo-700">Booked</p>
+              <p className="text-2xl font-bold text-indigo-900 mt-1">
+                {booked.length}
+              </p>
+            </div>
+
+            <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center">
+              <CheckCircle2 size={18} className="text-indigo-600" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Available Slots */}
+      <div>
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <p className="text-sm font-semibold text-(--ink)">
+              Available slots
+            </p>
+            <p className="text-xs text-(--muted) mt-0.5">
+              Open for candidates to book
+            </p>
+          </div>
+
+          <Badge tone="teal">{available.length} available</Badge>
+        </div>
+
+        {available.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 py-8 text-center">
+            <CalendarClock size={22} className="mx-auto text-slate-300 mb-2" />
+            <p className="text-sm font-medium text-slate-600">
+              No available slots
+            </p>
+            <p className="text-xs text-slate-400 mt-1">
+              Add a slot to make yourself available for interviews.
+            </p>
+          </div>
+        ) : (
+          <div className="grid sm:grid-cols-2 gap-3">
+            {available.map((slot) => (
               <div
-                key={slot.id}
-                className="flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-indigo-50/60 border border-indigo-100"
+                key={slot._id}
+                className="group rounded-xl border border-teal-100 bg-teal-50/40 p-4 hover:border-teal-200 hover:shadow-sm transition-all"
               >
-                <span className="ih-mono text-xs text-indigo-800">
-                  {formatDate(slot.date)} · {slot.time}
-                </span>
-                <Badge tone="indigo">Booked</Badge>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center shrink-0">
+                      <CalendarClock size={17} className="text-teal-600" />
+                    </div>
+
+                    <div>
+                      <p className="text-sm font-semibold text-teal-900">
+                        {new Date(slot.startTime).toLocaleDateString("en-IN", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </p>
+
+                      <div className="flex items-center gap-1.5 mt-1">
+                        <Clock size={13} className="text-teal-600" />
+
+                        <p className="text-sm font-medium text-teal-800">
+                          {new Date(slot.startTime).toLocaleTimeString(
+                            "en-IN",
+                            {
+                              hour: "numeric",
+                              minute: "2-digit",
+                            },
+                          )}
+
+                          {" – "}
+
+                          {new Date(slot.endTime).toLocaleTimeString("en-IN", {
+                            hour: "numeric",
+                            minute: "2-digit",
+                          })}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() => onDeleteSlot(slot._id)}
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition-colors"
+                    aria-label="Delete slot"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+
+                <div className="mt-4 pt-3 border-t border-teal-100 flex items-center justify-between">
+                  <span className="text-[11px] text-teal-700">
+                    Interview availability
+                  </span>
+
+                  <Badge tone="teal">
+                    <span className="w-1.5 h-1.5 rounded-full bg-teal-500" />
+                    Available
+                  </Badge>
+                </div>
               </div>
             ))}
           </div>
+        )}
+      </div>
+
+      {/* Booked Slots */}
+      <div className="mt-7">
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <p className="text-sm font-semibold text-(--ink)">Booked slots</p>
+            <p className="text-xs text-(--muted) mt-0.5">
+              Slots already reserved by candidates
+            </p>
+          </div>
+
+          <Badge tone="indigo">{booked.length} booked</Badge>
         </div>
+
+        {booked.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 py-6 text-center">
+            <CheckCircle2 size={20} className="mx-auto text-slate-300 mb-2" />
+            <p className="text-sm font-medium text-slate-600">
+              No booked slots yet
+            </p>
+            <p className="text-xs text-slate-400 mt-1">
+              Booked interviews will appear here.
+            </p>
+          </div>
+        ) : (
+          <div className="grid sm:grid-cols-2 gap-3">
+            {booked.map((slot) => (
+              <div
+                key={slot.id}
+                className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-4"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center">
+                    <CalendarClock size={17} className="text-indigo-600" />
+                  </div>
+
+                  <div className="flex-1">
+                    <p className="text-sm font-semibold text-indigo-900">
+                      {formatDate(slot.date)}
+                    </p>
+
+                    <p className="text-sm text-indigo-700 mt-1">{slot.time}</p>
+                  </div>
+
+                  <Badge tone="indigo">Booked</Badge>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </Card>
   );
@@ -967,74 +1133,76 @@ const DashboardSkeleton = () => (
 export default function InterviewerDashboard() {
   const [loading, setLoading] = useState(true);
   const [interviewer, setInterviewer] = useState(null);
-  const [stats, setStats] = useState(null);
+  const [stats, setStats] = useState({
+    totalInterviews: 0,
+    upcomingInterviews: 0,
+    availableSlots: 0,
+    averageRating: 0,
+  });
   const [interviews, setInterviews] = useState([]);
   const [requests, setRequests] = useState([]);
   const [slots, setSlots] = useState([]);
   const [feedback, setFeedback] = useState([]);
   const [notifications, setNotifications] = useState([]);
-  const [toast, setToast] = useState(null);
+  const [showAddSlot, setShowAddSlot] = useState(false);
 
   useEffect(() => {
     let mounted = true;
+
     Promise.all([
       interviewerService.getProfile(),
       interviewerService.getStats(),
       interviewerService.getUpcomingInterviews(),
       interviewerService.getBookingRequests(),
-      interviewerService.getSlots(),
+      getMySlots(),
       interviewerService.getFeedbackHistory(),
       interviewerService.getNotifications(),
     ]).then(([p, s, iv, req, sl, fb, notif]) => {
       if (!mounted) return;
+
       setInterviewer(p);
       setStats(s);
       setInterviews(iv);
       setRequests(req);
-      setSlots(sl);
+      setSlots(sl.slots);
       setFeedback(fb);
       setNotifications(notif);
       setLoading(false);
     });
+
     return () => {
       mounted = false;
     };
   }, []);
 
-  const showToast = (message) => {
-    setToast(message);
-    window.clearTimeout(showToast._t);
-    showToast._t = window.setTimeout(() => setToast(null), 2200);
-  };
-
   const handleAccept = (id) => {
     interviewerService.acceptRequest(id).then(() => {
       setRequests((prev) => prev.filter((r) => r.id !== id));
-      showToast("Booking request accepted");
+      toast.success("Booking request accepted");
     });
   };
 
   const handleReject = (id) => {
     interviewerService.rejectRequest(id).then(() => {
       setRequests((prev) => prev.filter((r) => r.id !== id));
-      showToast("Booking request declined");
+      toast.error("Booking request declined");
     });
   };
 
   const handleAddSlot = () => {
-    interviewerService
-      .addSlot({ date: "2026-07-10", time: "2:00 PM" })
-      .then((slot) => {
-        setSlots((prev) => [...prev, slot]);
-        showToast("New slot added");
-      });
+    setShowAddSlot(true);
   };
 
-  const handleDeleteSlot = (id) => {
-    interviewerService.deleteSlot(id).then(() => {
-      setSlots((prev) => prev.filter((s) => s.id !== id));
-      showToast("Slot removed");
-    });
+  const handleDeleteSlot = async (slotId) => {
+    try {
+      await deleteSlot(slotId);
+
+      setSlots((prev) => prev.filter((slot) => slot._id !== slotId));
+
+      toast.success("Slot deleted successfully");
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to delete slot");
+    }
   };
 
   const handleQuickAction = (key) => {
@@ -1048,6 +1216,29 @@ export default function InterviewerDashboard() {
   };
 
   const unreadCount = notifications.filter((n) => n.unread).length;
+
+  const { user } = useAuth();
+
+  const [profile, setProfile] = useState(null);
+  // const [loading, setLoading] = useState(true);
+
+  const currentUser = profile;
+
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const response = await getMyProfile();
+        // console.log(response);
+        setProfile(response.user);
+      } catch (error) {
+        console.error(error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProfile();
+  }, []);
 
   if (loading) {
     return (
@@ -1066,9 +1257,9 @@ export default function InterviewerDashboard() {
         id="dashboard"
         className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6"
       >
-        <WelcomeSection interviewer={interviewer} />
+        <WelcomeSection currentUser={currentUser} />
 
-        <StatsGrid stats={stats} />
+        {!loading && <StatsGrid stats={stats} />}
 
         <div className="grid lg:grid-cols-3 gap-6 items-start">
           <div className="lg:col-span-2 space-y-6">
@@ -1083,21 +1274,31 @@ export default function InterviewerDashboard() {
               onAddSlot={handleAddSlot}
               onDeleteSlot={handleDeleteSlot}
             />
-            <RecentFeedback feedback={feedback} />
+            {showAddSlot && (
+              <Slots
+                onClose={() => setShowAddSlot(false)}
+                onSlotCreated={(newSlot) => {
+                  setSlots((prev) => [...prev, newSlot]);
+                  toast.success("New slot added");
+                }}
+              />
+            )}
           </div>
 
           <div className="space-y-6">
-            <ProfileCard
-              interviewer={interviewer}
+            <QuickActions onAction={handleAddSlot} />
+            <ProfileCompletionCard
+              currentUser={currentUser}
               onEdit={() => showToast("Edit profile →")}
             />
-            <QuickActions onAction={handleQuickAction} />
-            <NotificationsPanel notifications={notifications} />
+
+            {/* <NotificationsPanel notifications={notifications} /> */}
+            <RecentFeedback feedback={feedback} />
           </div>
         </div>
 
         <Footer />
-        <AnimatePresence>
+        {/* <AnimatePresence>
           {toast && (
             <motion.div
               initial={{ opacity: 0, y: 20 }}
@@ -1108,7 +1309,7 @@ export default function InterviewerDashboard() {
               {toast}
             </motion.div>
           )}
-        </AnimatePresence>
+        </AnimatePresence> */}
       </main>
     </div>
   );

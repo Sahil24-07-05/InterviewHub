@@ -1,5 +1,7 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { NavLink } from "react-router-dom";
+import { getMyProfile } from "../../services/api/profileService";
 import {
   Search,
   Bell,
@@ -26,9 +28,11 @@ import {
   X,
   Menu,
   ArrowUpRight,
+  Check,
+  CheckCircleIcon,
 } from "lucide-react";
 import Navbar from "../../components/Navbar";
-import { useAuth } from "/Users/ASUS/Desktop/InterviewHub/frontend/src/context/AuthContext";
+import { useAuth } from "../../context/AuthContext";
 
 const FontLoader = () => (
   <style>{`
@@ -57,18 +61,6 @@ const FontLoader = () => (
   `}</style>
 );
 
-const CURRENT_USER = {
-  name: "Sujal Bhor",
-  role: "Candidate",
-  college: "MIT",
-  course: "MBA",
-  courseDuration: 2,
-  rating: 4.8,
-  photoUrl:
-    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS4EqrNcj9a_lNfv2gnqBCgXpM8sKQ5sHWJO0fTYCffMA&s=10",
-  profileCompletion: 7,
-  notificationsCount: 3,
-};
 const cx = (...cls) => cls.filter(Boolean).join(" ");
 const Badge = ({ tone = "indigo", children, className }) => {
   const tones = {
@@ -91,15 +83,15 @@ const Badge = ({ tone = "indigo", children, className }) => {
   );
 };
 const Avatar = ({ src, name, size = 40 }) => {
-  const initials = useMemo(
-    () =>
-      name
-        .split(" ")
-        .map((n) => n[0])
-        .slice(0, 2)
-        .join(""),
-    [name],
-  );
+  const initials = useMemo(() => {
+    if (!name) return "";
+
+    return name
+      .split(" ")
+      .map((n) => n[0])
+      .slice(0, 2)
+      .join("");
+  }, [name]);
   if (src) {
     return (
       <img
@@ -259,7 +251,7 @@ const formattedDate = today.toLocaleDateString("en-US", {
 
 /* ---------------------------- Welcome section ---------------------------- */
 
-const WelcomeSection = ({ interviewer }) => (
+const WelcomeSection = ({ currentUser }) => (
   <motion.div
     initial={{ opacity: 0, y: 12 }}
     animate={{ opacity: 1, y: 0 }}
@@ -275,7 +267,7 @@ const WelcomeSection = ({ interviewer }) => (
           Welcome
         </p>
         <h1 className="ih-display text-2xl sm:text-3xl font-bold">
-          Good Evening, {CURRENT_USER.name.split(" ")[0]}
+          Good Evening, {currentUser?.fullName?.split(" ")[0]}
         </h1>
         <p className="text-white/70 text-sm mt-2 max-w-lg">
           Manage interviews, connect with interviewers, and track your placement
@@ -283,27 +275,33 @@ const WelcomeSection = ({ interviewer }) => (
         </p>
         <div className="flex flex-wrap items-center gap-2 mt-4">
           <Badge tone="teal" className="bg-white/10 text-teal-200">
-            <Briefcase size={12} /> {CURRENT_USER.course}
+            <Briefcase size={12} />{" "}
+            {currentUser?.candidateProfile?.degree.toUpperCase()}
           </Badge>
           <Badge tone="indigo" className="bg-white/10 text-indigo-100">
-            <TrendingUp size={12} /> {CURRENT_USER.courseDuration} yrs
-            experience
+            <TrendingUp size={12} />{" "}
+            {currentUser?.candidateProfile?.courseDuration} yrs
           </Badge>
         </div>
       </div>
 
       <div className="flex items-center gap-4 bg-white/10 rounded-2xl px-5 py-4 backdrop-blur-sm border border-white/10 self-start">
         <Avatar
-          src={CURRENT_USER.photoUrl}
-          name={CURRENT_USER.name}
+          src={currentUser?.profile?.avatar}
+          name={currentUser?.fullName}
           size={56}
         />
         <div>
-          <p className="font-semibold">{CURRENT_USER.name}</p>
-          <p className="text-xs text-white/60">{CURRENT_USER.role}</p>
+          <p className="font-semibold">{currentUser?.fullName}</p>
+          <p className="text-xs text-white/60">
+            {currentUser?.role?.charAt(0).toUpperCase() +
+              currentUser?.role?.slice(1)}
+          </p>
           <div className="flex items-center gap-1 mt-1">
             <Star size={12} className="fill-(--amber) text-(--amber)" />
-            <span className="text-xs font-medium">{CURRENT_USER.rating}</span>
+            <span className="text-xs font-medium">
+              {currentUser?.candidateProfile.rating}
+            </span>
           </div>
         </div>
       </div>
@@ -347,7 +345,19 @@ function StatsGrid() {
 
 /* -------------------------- Profile completion --------------------------- */
 
-function ProfileCompletionCard() {
+function ProfileCompletionCard({ currentUser }) {
+  const completedFields = [
+    currentUser?.profile?.avatar,
+    currentUser?.profile?.phone,
+    currentUser?.profile?.bio,
+    currentUser?.candidateProfile?.degree,
+    currentUser?.candidateProfile?.college,
+    currentUser?.candidateProfile?.experience,
+    currentUser?.candidateProfile?.resumeUrl,
+    currentUser?.candidateProfile?.skills?.length > 0,
+  ].filter(Boolean).length;
+
+  const profileCompletion = Math.round((completedFields / 8) * 100);
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-5">
       <div className="flex items-center justify-between">
@@ -355,14 +365,14 @@ function ProfileCompletionCard() {
           Complete your profile
         </h3>
         <span className="text-sm font-bold text-indigo-600">
-          {CURRENT_USER.profileCompletion}%
+          {profileCompletion}%
         </span>
       </div>
 
       <div className="mt-3 h-2 w-full rounded-full bg-slate-100 overflow-hidden">
         <div
           className="h-full rounded-full bg-indigo-600 transition-all duration-500"
-          style={{ width: `${CURRENT_USER.profileCompletion}%` }}
+          style={{ width: `${profileCompletion}%` }}
         />
       </div>
 
@@ -392,9 +402,12 @@ function ProfileCompletionCard() {
         })}
       </ul>
 
-      <button className="mt-5 w-full flex items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-600 text-sm font-semibold py-2.5 hover:bg-indigo-100 transition-colors duration-200">
-        <Pencil size={14} /> Edit profile
-      </button>
+      <NavLink
+        to="/candidateprofile"
+        className="mt-5 w-full flex items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-600 text-sm font-semibold py-2.5 hover:bg-indigo-100 transition-colors duration-200"
+      >
+        <CheckCircleIcon size={14} /> Complete your profile
+      </NavLink>
     </div>
   );
 }
@@ -502,9 +515,12 @@ function InterviewerCard({ interviewer }) {
           <Star size={14} className="fill-amber-400 text-amber-400" />
           {interviewer.rating}
         </span>
-        <button className="flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:gap-1.5 transition-all duration-200">
+        <NavLink
+          to="/interviewersdetails"
+          className="flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:gap-1.5 transition-all duration-200"
+        >
           View profile <ChevronRight size={14} />
-        </button>
+        </NavLink>
       </div>
     </div>
   );
@@ -517,9 +533,12 @@ function BrowseInterviewers() {
         <h3 className="ih-display font-semibold text-slate-900">
           Browse interviewers
         </h3>
-        <button className="flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:gap-1.5 transition-all duration-200">
+        <NavLink
+          to="/interviewers"
+          className="flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:gap-1.5 transition-all duration-200"
+        >
           See all <ChevronRight size={14} />
-        </button>
+        </NavLink>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         {INTERVIEWERS.map((iv) => (
@@ -694,6 +713,28 @@ const Footer = () => (
 /* ---------------------------------- Page ----------------------------------- */
 
 export default function CandidateDashboard() {
+  const { user } = useAuth();
+
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  const currentUser = profile;
+
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const response = await getMyProfile();
+        // console.log(response);
+        setProfile(response.user);
+      } catch (error) {
+        console.error(error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProfile();
+  }, []);
   return (
     <div className="ih-root min-h-screen bg-slate-50">
       <FontLoader />
@@ -703,7 +744,7 @@ export default function CandidateDashboard() {
         id="dashboard"
         className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6"
       >
-        <WelcomeSection />
+        <WelcomeSection currentUser={currentUser} />
 
         <StatsGrid />
 
@@ -716,7 +757,7 @@ export default function CandidateDashboard() {
           </div>
 
           <div id="profile" className="space-y-6">
-            <ProfileCompletionCard />
+            <ProfileCompletionCard currentUser={currentUser} />
             <NotificationsPanel />
           </div>
         </div>

@@ -137,23 +137,34 @@ function Navbar() {
 
                   {/* Menu */}
                   <div className="p-2">
-                    <button className="flex w-full items-center justify-between rounded-xl px-3 py-3 text-sm text-slate-700 transition-all hover:bg-violet-50 hover:text-[#4A52A8]">
+                    <NavLink
+                      to={
+                        user?.role === "candidate"
+                          ? "/candidateprofile"
+                          : "/interviewerprofile"
+                      }
+                      className={({ isActive }) =>
+                        `flex w-full items-center justify-between rounded-xl px-3 py-3 text-sm transition-all ${
+                          isActive
+                            ? "bg-violet-100 text-[#4A52A8] font-semibold"
+                            : "text-slate-700 hover:bg-violet-50 hover:text-[#4A52A8]"
+                        }`
+                      }
+                    >
                       <div className="flex items-center gap-3">
                         <User size={18} />
-                        <span>My Profile</span>
+                        My Profile
                       </div>
-
                       <ChevronRight size={16} />
-                    </button>
+                    </NavLink>
 
-                    <button className="mt-1 flex w-full items-center justify-between rounded-xl px-3 py-3 text-sm text-slate-700 transition-all hover:bg-violet-50 hover:text-[#4A52A8]">
+                    <NavLink className="flex w-full items-center justify-between rounded-xl px-3 py-3 text-sm transition-all font-semibold text-slate-700 hover:text-[#4A52A8] hover:bg-violet-50">
                       <div className="flex items-center gap-3">
                         <Settings size={18} />
-                        <span>Settings</span>
+                        Settings
                       </div>
-
                       <ChevronRight size={16} />
-                    </button>
+                    </NavLink>
 
                     <div className="my-2 border-t border-slate-100" />
 
@@ -271,8 +282,8 @@ function Navbar() {
                 </button>
 
                 <button className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600">
-                  <Bell size={18} />
-                  Notifications
+                  <User size={18} />
+                  Profile
                 </button>
 
                 <button className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600">

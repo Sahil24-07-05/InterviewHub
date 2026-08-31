@@ -7,6 +7,10 @@ import CandidateDashboard from "../pages/candidate/CandidateDashboard";
 import InterviewerDashboard from "../pages/interviewer/InterviewerDashboard";
 import ProtectedRoute from "../routes/ProtectedRoute";
 import PublicRoute from "../routes/PublicRoute";
+import CandidateProfile from "../pages/candidate/Profile";
+import InterviewerProfile from "../pages/interviewer/Profile";
+import InterviewerDetails from "../pages/candidate/InterviewerDetails";
+import Interviewers from "../pages/candidate/Interviewers";
 
 function AppRoutes() {
   return (
@@ -45,6 +49,33 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
+      <Route
+        path="/candidateprofile"
+        element={
+          <ProtectedRoute allowedRole="candidate">
+            <CandidateProfile />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/interviewerprofile"
+        element={
+          <ProtectedRoute allowedRole="interviewer">
+            <InterviewerProfile />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/interviewerprofile"
+        element={
+          <ProtectedRoute allowedRole="interviewer">
+            <InterviewerProfile />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="interviewersdetails" element={<InterviewerDetails />} />
+      <Route path="interviewers" element={<Interviewers />} />
     </Routes>
   );
 }
