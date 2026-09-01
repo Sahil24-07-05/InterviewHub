@@ -17,3 +17,14 @@ export const deleteSlot = async (slotId) => {
 
   return response.data;
 };
+
+export const getInterviewers = async () => {
+  const response = await api.get("/profile/interviewers");
+
+  return response.data;
+};
+
+export const getInterviewerById = async (id) => {
+  const response = await api.get(`/profile/interviewers/${id}`);
+  return response.data;
+};

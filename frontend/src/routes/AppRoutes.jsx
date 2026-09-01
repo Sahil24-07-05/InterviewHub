@@ -74,8 +74,23 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
-      <Route path="interviewersdetails" element={<InterviewerDetails />} />
-      <Route path="interviewers" element={<Interviewers />} />
+      <Route
+        path="/candidate/interviewers"
+        element={
+          <ProtectedRoute allowedRole="candidate">
+            <Interviewers />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/candidate/interviewers/:id"
+        element={
+          <ProtectedRoute allowedRole="candidate">
+            <InterviewerDetails />
+          </ProtectedRoute>
+        }
+      />
     </Routes>
   );
 }

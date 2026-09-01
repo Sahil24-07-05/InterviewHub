@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import Navbar from "../../components/Navbar";
+import { getInterviewers } from "../../services/api/interviewerService";
 
 // ---------------------------------------------------------------------------
 // Dummy data — shaped to mirror the future GET /api/profile/interviewers
@@ -341,7 +342,7 @@ function InterviewerCard({ interviewer, index }) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, delay: Math.min(index, 6) * 0.04 }}
       whileHover={{ y: -4 }}
-      //   onClick={goToProfile}
+      onClick={goToProfile}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => e.key === "Enter" && goToProfile()}
@@ -580,21 +581,41 @@ const DEFAULT_FILTERS = {
 };
 
 export default function Interviewers() {
-  // Later: replace with interviewerService.getInterviewers() via the
-  // existing axios instance, e.g.
-  //   useEffect(() => {
-  //     setIsLoading(true);
-  //     profileService.getInterviewers().then(setInterviewers).finally(() => setIsLoading(false));
-  //   }, []);
-  const [interviewers] = useState(DUMMY_INTERVIEWERS);
+  const [interviewers, setInterviewers] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   useEffect(() => {
-    const timer = setTimeout(() => setIsLoading(false), 600);
-    return () => clearTimeout(timer);
+    const fetchInterviewers = async () => {
+      try {
+        setIsLoading(true);
+
+        const data = await getInterviewers();
+
+        const formattedInterviewers = data.interviewers.map((interviewer) => ({
+          id: interviewer._id,
+          fullName: interviewer.fullName,
+          avatarUrl: interviewer.profile?.avatar || "",
+          currentRole: interviewer.interviewerProfile?.designation || "",
+          company: interviewer.interviewerProfile?.company || "",
+          experience: interviewer.interviewerProfile?.yearsOfExperience || 0,
+          rating: interviewer.interviewerProfile?.rating || 0,
+          totalInterviews: 0,
+          skills: interviewer.interviewerProfile?.expertise || [],
+          bio: interviewer.profile?.bio || "",
+        }));
+
+        setInterviewers(formattedInterviewers);
+      } catch (error) {
+        console.error("Failed to fetch interviewers:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchInterviewers();
   }, []);
 
   const filteredInterviewers = useMemo(() => {

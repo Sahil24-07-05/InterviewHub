@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -15,6 +15,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import Navbar from "../../components/Navbar";
+import { getInterviewerById } from "../../services/api/interviewerService";
+import { NavLink } from "react-router-dom";
 
 // ---------------------------------------------------------------------------
 // Dummy data — shaped to mirror the future GET /api/profile/interviewers/:id
@@ -261,14 +263,59 @@ function BookInterviewButton({ className = "", onClick }) {
 // ---------------------------------------------------------------------------
 
 export default function InterviewerDetails() {
-  // `id` will drive the future profileService.getInterviewerById(id) call.
-  // eslint-disable-next-line no-unused-vars
   const { id } = useParams();
   const navigate = useNavigate();
 
-  // Static for now — swap for a fetched value once the backend endpoint
-  // exists, e.g. useEffect(() => { profileService.getInterviewerById(id).then(setInterviewer); }, [id]);
-  const [interviewer] = useState(DUMMY_INTERVIEWER);
+  // const data = await getInterviewerById(id);
+
+  const [interviewer, setInterviewer] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchInterviewer = async () => {
+      try {
+        setIsLoading(true);
+
+        const data = await getInterviewerById(id);
+
+        const interviewerData = data.interviewer;
+
+        const formattedInterviewer = {
+          id: interviewerData._id,
+          fullName: interviewerData.fullName,
+          avatarUrl: interviewerData.profile?.avatar || "",
+          currentRole: interviewerData.interviewerProfile?.designation || "",
+          company: interviewerData.interviewerProfile?.company || "",
+          experience:
+            interviewerData.interviewerProfile?.yearsOfExperience || 0,
+          rating: interviewerData.interviewerProfile?.rating || 0,
+          skills: interviewerData.interviewerProfile?.expertise || [],
+          bio: interviewerData.profile?.bio || "",
+          githubUrl: interviewerData.interviewerProfile?.githubUrl || "",
+          linkedinUrl: interviewerData.interviewerProfile?.linkedinUrl || "",
+          portfolioUrl: interviewerData.interviewerProfile?.portfolioUrl || "",
+          totalInterviews: 0,
+        };
+
+        setInterviewer(formattedInterviewer);
+      } catch (error) {
+        console.error("Failed to fetch interviewer:", error);
+        setInterviewer(null);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchInterviewer();
+  }, [id]);
+
+  if (isLoading) {
+    return <div>Loading...</div>;
+  }
+
+  if (!interviewer) {
+    return <div>Interviewer not found.</div>;
+  }
 
   const handleBook = () => {
     // Placeholder — will route to the booking flow once it exists.
@@ -288,14 +335,14 @@ export default function InterviewerDetails() {
           animate={{ opacity: 1 }}
           transition={{ duration: 0.3 }}
         >
-          <Link
+          <NavLink
             to="/candidate/interviewers"
             className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium transition-colors hover:text-[#4F46E5]"
             style={{ color: COLORS.textSecondary }}
           >
             <ArrowLeft size={16} />
             Back to Interviewers
-          </Link>
+          </NavLink>
         </motion.div>
 
         {/* Hero */}

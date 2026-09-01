@@ -88,7 +88,61 @@ const updateMyProfile = async (req, res) => {
   }
 };
 
+const getInterviewers = async (req, res) => {
+  try {
+    const interviewers = await User.find({ role: "interviewer" })
+      .select(
+        "fullName profile.avatar profile.bio interviewerProfile.company interviewerProfile.designation interviewerProfile.yearsOfExperience interviewerProfile.rating interviewerProfile.expertise interviewerProfile.githubUrl interviewerProfile.linkedinUrl interviewerProfile.portfolioUrl",
+      )
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      interviewers,
+    });
+  } catch (error) {
+    console.error("Get Interviewers Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+    });
+  }
+};
+
+const getInterviewerById = async (req, res) => {
+  try {
+    const interviewer = await User.findOne({
+      _id: req.params.id,
+      role: "interviewer",
+    })
+      .select("fullName profile interviewerProfile")
+      .lean();
+
+    if (!interviewer) {
+      return res.status(404).json({
+        success: false,
+        message: "Interviewer not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      interviewer,
+    });
+  } catch (error) {
+    console.error("Get Interviewer Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error",
+    });
+  }
+};
+
 module.exports = {
   getMyProfile,
   updateMyProfile,
+  getInterviewers,
+  getInterviewerById,
 };

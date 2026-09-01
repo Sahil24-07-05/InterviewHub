@@ -534,7 +534,7 @@ function BrowseInterviewers() {
           Browse interviewers
         </h3>
         <NavLink
-          to="/interviewers"
+          to="/candidate/Interviewers"
           className="flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:gap-1.5 transition-all duration-200"
         >
           See all <ChevronRight size={14} />

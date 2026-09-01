@@ -34,8 +34,8 @@ function Navbar() {
 
   const userLinks = [
     { label: "Dashboard", href: "/candidate/dashboard" },
-    { label: "Find Interviewers", href: "/candidate/dashboard" },
-    { label: "My Interviews", href: "/candidate/dashboard" },
+    { label: "Find Interviewers", href: "/candidate/interviewers" },
+    { label: "My Interviews", href: "#" },
   ];
 
   const links = user ? userLinks : guestLinks;
