@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
+import { useParams, NavLink } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
+import { toast } from "react-hot-toast";
 import {
   ArrowLeft,
   Link,
@@ -13,10 +14,20 @@ import {
   ExternalLink,
   CalendarClock,
   Sparkles,
+  Calendar,
+  CheckCircle2,
+  Loader2,
+  X,
 } from "lucide-react";
 import Navbar from "../../components/Navbar";
-import { getInterviewerById } from "../../services/api/interviewerService";
-import { NavLink } from "react-router-dom";
+import {
+  getAvailableSlots,
+  getInterviewerById,
+} from "../../services/api/interviewerService";
+import {
+  createBooking,
+  getMyBookings,
+} from "../../services/api/bookingService";
 
 // ---------------------------------------------------------------------------
 // Dummy data — shaped to mirror the future GET /api/profile/interviewers/:id
@@ -262,51 +273,93 @@ function BookInterviewButton({ className = "", onClick }) {
 // Main component
 // ---------------------------------------------------------------------------
 
+const formatSlotDate = (isoString) =>
+  new Date(isoString).toLocaleDateString("en-IN", {
+    weekday: "short",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+
+const formatSlotTime = (isoString) =>
+  new Date(isoString).toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
 export default function InterviewerDetails() {
   const { id } = useParams();
-  const navigate = useNavigate();
-
-  // const data = await getInterviewerById(id);
 
   const [interviewer, setInterviewer] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [slots, setSlots] = useState([]);
+  const [slotsLoading, setSlotsLoading] = useState(true);
+  const [requestedSlotIds, setRequestedSlotIds] = useState([]);
+  const [selectedSlot, setSelectedSlot] = useState(null);
+  const [targetRole, setTargetRole] = useState("");
+  const [notes, setNotes] = useState("");
+  const [bookingSubmitting, setBookingSubmitting] = useState(false);
 
   useEffect(() => {
-    const fetchInterviewer = async () => {
+    const fetchInterviewerData = async () => {
       try {
         setIsLoading(true);
+        setSlotsLoading(true);
 
-        const data = await getInterviewerById(id);
+        const [interviewerRes, slotsRes, myBookingsRes] =
+          await Promise.allSettled([
+            getInterviewerById(id),
+            getAvailableSlots(id),
+            getMyBookings(),
+          ]);
 
-        const interviewerData = data.interviewer;
+        if (interviewerRes.status === "fulfilled") {
+          const interviewerData = interviewerRes.value.interviewer;
 
-        const formattedInterviewer = {
-          id: interviewerData._id,
-          fullName: interviewerData.fullName,
-          avatarUrl: interviewerData.profile?.avatar || "",
-          currentRole: interviewerData.interviewerProfile?.designation || "",
-          company: interviewerData.interviewerProfile?.company || "",
-          experience:
-            interviewerData.interviewerProfile?.yearsOfExperience || 0,
-          rating: interviewerData.interviewerProfile?.rating || 0,
-          skills: interviewerData.interviewerProfile?.expertise || [],
-          bio: interviewerData.profile?.bio || "",
-          githubUrl: interviewerData.interviewerProfile?.githubUrl || "",
-          linkedinUrl: interviewerData.interviewerProfile?.linkedinUrl || "",
-          portfolioUrl: interviewerData.interviewerProfile?.portfolioUrl || "",
-          totalInterviews: 0,
-        };
+          const formattedInterviewer = {
+            id: interviewerData._id,
+            fullName: interviewerData.fullName,
+            avatarUrl: interviewerData.profile?.avatar || "",
+            currentRole: interviewerData.interviewerProfile?.designation || "",
+            company: interviewerData.interviewerProfile?.company || "",
+            experience:
+              interviewerData.interviewerProfile?.yearsOfExperience || 0,
+            rating: interviewerData.interviewerProfile?.rating || 0,
+            skills: interviewerData.interviewerProfile?.expertise || [],
+            bio: interviewerData.profile?.bio || "",
+            githubUrl: interviewerData.interviewerProfile?.githubUrl || "",
+            linkedinUrl: interviewerData.interviewerProfile?.linkedinUrl || "",
+            portfolioUrl:
+              interviewerData.interviewerProfile?.portfolioUrl || "",
+            totalInterviews: 0,
+          };
 
-        setInterviewer(formattedInterviewer);
-      } catch (error) {
-        console.error("Failed to fetch interviewer:", error);
-        setInterviewer(null);
+          setInterviewer(formattedInterviewer);
+        } else {
+          console.error("Failed to fetch interviewer:", interviewerRes.reason);
+          setInterviewer(null);
+        }
+
+        if (slotsRes.status === "fulfilled") {
+          setSlots(slotsRes.value.slots || []);
+        } else {
+          setSlots([]);
+        }
+
+        if (myBookingsRes.status === "fulfilled") {
+          const activeSlotIds = (myBookingsRes.value.bookings || [])
+            .filter((b) => b.status === "Pending" || b.status === "Accepted")
+            .map((b) => b.slot?._id || b.slot)
+            .filter(Boolean);
+          setRequestedSlotIds(activeSlotIds);
+        }
       } finally {
         setIsLoading(false);
+        setSlotsLoading(false);
       }
     };
 
-    fetchInterviewer();
+    fetchInterviewerData();
   }, [id]);
 
   if (isLoading) {
@@ -318,8 +371,49 @@ export default function InterviewerDetails() {
   }
 
   const handleBook = () => {
-    // Placeholder — will route to the booking flow once it exists.
-    navigate(`/candidate/interviewers/${interviewer.id}/book`);
+    const availableSection = document.getElementById("available-slots");
+    if (availableSection) {
+      availableSection.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
+  const openBookingModal = (slot) => {
+    setSelectedSlot(slot);
+    setTargetRole("");
+    setNotes("");
+  };
+
+  const handleConfirmBooking = async (e) => {
+    e.preventDefault();
+    if (!selectedSlot) return;
+
+    try {
+      setBookingSubmitting(true);
+      await createBooking({
+        slotId: selectedSlot._id,
+        targetRole: targetRole.trim(),
+        notes: notes.trim(),
+      });
+
+      setRequestedSlotIds((prev) =>
+        prev.includes(selectedSlot._id) ? prev : [...prev, selectedSlot._id],
+      );
+      toast.success("Booking request sent! Waiting for interviewer approval.");
+      setSelectedSlot(null);
+      setTargetRole("");
+      setNotes("");
+    } catch (error) {
+      const message =
+        error.response?.data?.message || "Failed to submit booking request";
+      toast.error(message);
+
+      if (error.response?.status === 400) {
+        setSlots((prev) => prev.filter((s) => s._id !== selectedSlot._id));
+        setSelectedSlot(null);
+      }
+    } finally {
+      setBookingSubmitting(false);
+    }
   };
 
   const availableLinks = LINK_CONFIG.filter((link) => interviewer[link.key]);
@@ -481,34 +575,103 @@ export default function InterviewerDetails() {
               )}
             </SectionCard>
 
-            {/* Placeholder for future availability/slots feature */}
+            {/* Available Interview Slots */}
             <motion.section
+              id="available-slots"
               variants={fadeUp}
               initial="hidden"
               animate="visible"
               custom={0.25}
-              className="rounded-2xl border border-dashed p-6"
-              style={{ borderColor: COLORS.border }}
+              className="rounded-2xl border p-6"
+              style={{ background: COLORS.card, borderColor: COLORS.border }}
             >
-              <div className="flex items-center gap-2">
-                <CalendarClock
-                  size={18}
-                  style={{ color: COLORS.textSecondary }}
-                />
-                <h2
-                  className="text-lg font-semibold"
-                  style={{ color: COLORS.text }}
-                >
-                  Available Interview Slots
-                </h2>
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <CalendarClock size={18} style={{ color: COLORS.primary }} />
+                  <h2
+                    className="text-lg font-semibold"
+                    style={{ color: COLORS.text }}
+                  >
+                    Available Interview Slots
+                  </h2>
+                </div>
+                {!slotsLoading && (
+                  <span
+                    className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                    style={{
+                      background: "rgba(20, 184, 166, 0.12)",
+                      color: COLORS.accentDark,
+                    }}
+                  >
+                    {slots.length} open
+                  </span>
+                )}
               </div>
-              <p
-                className="mt-2 text-sm"
-                style={{ color: COLORS.textSecondary }}
-              >
-                Slot availability will appear here soon — check back before
-                booking.
-              </p>
+
+              {slotsLoading ? (
+                <div className="flex items-center gap-2 py-6 text-sm text-slate-500">
+                  <Loader2 size={16} className="animate-spin" />
+                  Loading available slots...
+                </div>
+              ) : slots.length === 0 ? (
+                <p
+                  className="rounded-xl border border-dashed p-5 text-center text-sm"
+                  style={{
+                    borderColor: COLORS.border,
+                    color: COLORS.textSecondary,
+                  }}
+                >
+                  No available interview slots right now — check back soon.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {slots.map((slot) => {
+                    const alreadyRequested = requestedSlotIds.includes(
+                      slot._id,
+                    );
+                    return (
+                      <div
+                        key={slot._id}
+                        className="flex flex-col justify-between gap-3 rounded-xl border p-4 transition-colors hover:border-[#4F46E5]/40"
+                        style={{ borderColor: COLORS.border }}
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                            <Calendar
+                              size={15}
+                              style={{ color: COLORS.primary }}
+                            />
+                            <span>{formatSlotDate(slot.startTime)}</span>
+                          </div>
+                          <div className="flex items-center gap-2 text-xs text-slate-500">
+                            <Clock3 size={14} />
+                            <span>
+                              {formatSlotTime(slot.startTime)} –{" "}
+                              {formatSlotTime(slot.endTime)}
+                            </span>
+                          </div>
+                        </div>
+
+                        {alreadyRequested ? (
+                          <span className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-700">
+                            <CheckCircle2 size={14} />
+                            Requested
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => openBookingModal(slot)}
+                            className="w-full rounded-lg px-3 py-2 text-xs font-semibold text-white transition-colors hover:opacity-95"
+                            style={{ background: COLORS.primary }}
+                          >
+                            Book Slot
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </motion.section>
           </div>
 
@@ -649,6 +812,116 @@ export default function InterviewerDetails() {
           </div>
         </div>
       </main>
+
+      <AnimatePresence>
+        {selectedSlot && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, y: 12, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 12, scale: 0.97 }}
+              transition={{ duration: 0.2 }}
+              className="w-full max-w-md rounded-2xl border bg-white p-6 shadow-2xl"
+              style={{ borderColor: COLORS.border }}
+            >
+              <div className="mb-5 flex items-start justify-between gap-3">
+                <div>
+                  <h3
+                    className="text-lg font-semibold"
+                    style={{ color: COLORS.text }}
+                  >
+                    Confirm Interview Booking
+                  </h3>
+                  <p
+                    className="mt-1 text-xs"
+                    style={{ color: COLORS.textSecondary }}
+                  >
+                    With {interviewer.fullName}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedSlot(null)}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                  aria-label="Close booking dialog"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="mb-4 rounded-xl bg-slate-50 p-3.5 text-sm">
+                <p className="font-semibold text-slate-800">
+                  {formatSlotDate(selectedSlot.startTime)}
+                </p>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {formatSlotTime(selectedSlot.startTime)} –{" "}
+                  {formatSlotTime(selectedSlot.endTime)}
+                </p>
+              </div>
+
+              <form onSubmit={handleConfirmBooking} className="space-y-4">
+                <div>
+                  <label
+                    htmlFor="booking-target-role"
+                    className="mb-1.5 block text-xs font-medium text-slate-700"
+                  >
+                    Target Role (optional)
+                  </label>
+                  <input
+                    id="booking-target-role"
+                    type="text"
+                    maxLength={100}
+                    value={targetRole}
+                    onChange={(e) => setTargetRole(e.target.value)}
+                    placeholder="e.g., Frontend Engineer / SDE-1"
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="booking-notes"
+                    className="mb-1.5 block text-xs font-medium text-slate-700"
+                  >
+                    Topics / Notes for Interviewer (optional)
+                  </label>
+                  <textarea
+                    id="booking-notes"
+                    rows={3}
+                    maxLength={500}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Share topics you want to practice (DSA, React, System Design)..."
+                    className="w-full resize-none rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSlot(null)}
+                    disabled={bookingSubmitting}
+                    className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={bookingSubmitting}
+                    className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white transition-opacity disabled:opacity-60"
+                    style={{ background: COLORS.primary }}
+                  >
+                    {bookingSubmitting && (
+                      <Loader2 size={15} className="animate-spin" />
+                    )}
+                    {bookingSubmitting ? "Sending..." : "Send Request"}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

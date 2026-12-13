@@ -1,4 +1,6 @@
+const mongoose = require("mongoose");
 const InterviewSlot = require("../models/interviewSlot");
+const User = mongoose.models.User || require("../models/User");
 
 const createSlot = async (req, res) => {
   try {
@@ -122,8 +124,57 @@ const deleteSlot = async (req, res) => {
   }
 };
 
+const getAvailableSlotsByInterviewer = async (req, res) => {
+  try {
+    const { interviewerId } = req.params;
+
+    if (!mongoose.isValidObjectId(interviewerId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid interviewer ID",
+      });
+    }
+
+    const interviewer = await User.findOne({
+      _id: interviewerId,
+      role: "interviewer",
+    })
+      .select("_id")
+      .lean();
+
+    if (!interviewer) {
+      return res.status(404).json({
+        success: false,
+        message: "Interviewer not found",
+      });
+    }
+
+    const slots = await InterviewSlot.find({
+      interviewer: interviewerId,
+      status: "Available",
+      startTime: { $gt: new Date() },
+    })
+      .sort({ startTime: 1 })
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      message: "Available interview slots fetched successfully",
+      slots,
+    });
+  } catch (error) {
+    console.error("Get available slots error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch available interview slots",
+    });
+  }
+};
+
 module.exports = {
   createSlot,
   getSlots,
   deleteSlot,
+  getAvailableSlotsByInterviewer,
 };

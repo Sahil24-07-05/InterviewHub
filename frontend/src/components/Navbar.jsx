@@ -32,11 +32,18 @@ function Navbar() {
     { label: "How It Works", href: "/how-it-works" },
   ];
 
-  const userLinks = [
-    { label: "Dashboard", href: "/candidate/dashboard" },
-    { label: "Find Interviewers", href: "/candidate/interviewers" },
-    { label: "My Interviews", href: "#" },
-  ];
+  const userLinks =
+    user?.role === "interviewer"
+      ? [
+          { label: "Dashboard", href: "/interviewer/dashboard" },
+          { label: "Requests", href: "/interviewer/requests" },
+          { label: "My Interviews", href: "/interviewer/interviews" },
+        ]
+      : [
+          { label: "Dashboard", href: "/candidate/dashboard" },
+          { label: "Find Interviewers", href: "/candidate/interviewers" },
+          { label: "My Bookings", href: "/candidate/bookings" },
+        ];
 
   const links = user ? userLinks : guestLinks;
   const [profileOpen, setProfileOpen] = useState(false);
@@ -268,20 +275,64 @@ function Navbar() {
 
               {/* Links */}
               <div className="flex flex-col gap-6 p-3 bg-white h-150">
-                <button className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600">
+                <button
+                  onClick={() => {
+                    navigate(
+                      user?.role === "interviewer"
+                        ? "/interviewer/dashboard"
+                        : "/candidate/dashboard",
+                    );
+                    setOpen(false);
+                  }}
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600"
+                >
                   <House size={18} />
                   Dashboard
                 </button>
-                <button className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600">
+                <button
+                  onClick={() => {
+                    navigate(
+                      user?.role === "interviewer"
+                        ? "/interviewer/requests"
+                        : "/candidate/interviewers",
+                    );
+                    setOpen(false);
+                  }}
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600"
+                >
                   <Search size={18} />
-                  Find Interviews
+                  {user?.role === "interviewer"
+                    ? "Requests"
+                    : "Find Interviewers"}
                 </button>
-                <button className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600">
+                <button
+                  onClick={() => {
+                    navigate(
+                      user?.role === "interviewer"
+                        ? "/interviewer/interviews"
+                        : "/candidate/bookings",
+                    );
+                    setOpen(false);
+                  }}
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600"
+                >
                   <ClipboardClock size={18} />
-                  My Interviews
+                  {user?.role === "interviewer"
+                    ? "My Interviews"
+                    : "My Bookings"}
                 </button>
 
-                <button className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600">
+                <button
+                  onClick={() => {
+                    navigate(
+                      user?.role === "candidate"
+                        ? "/candidateprofile"
+                        : "/interviewerprofile",
+                    );
+                    setOpen(false);
+                  }}
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600"
+                >
                   <User size={18} />
                   Profile
                 </button>

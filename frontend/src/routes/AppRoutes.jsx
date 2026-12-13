@@ -11,6 +11,9 @@ import CandidateProfile from "../pages/candidate/Profile";
 import InterviewerProfile from "../pages/interviewer/Profile";
 import InterviewerDetails from "../pages/candidate/InterviewerDetails";
 import Interviewers from "../pages/candidate/Interviewers";
+import Bookings from "../pages/candidate/Bookings";
+import Requests from "../pages/interviewer/Requests";
+import Interviews from "../pages/interviewer/Interviews";
 
 function AppRoutes() {
   return (
@@ -88,6 +91,33 @@ function AppRoutes() {
         element={
           <ProtectedRoute allowedRole="candidate">
             <InterviewerDetails />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/candidate/bookings"
+        element={
+          <ProtectedRoute allowedRole="candidate">
+            <Bookings />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/interviewer/requests"
+        element={
+          <ProtectedRoute allowedRole="interviewer">
+            <Requests />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/interviewer/interviews"
+        element={
+          <ProtectedRoute allowedRole="interviewer">
+            <Interviews />
           </ProtectedRoute>
         }
       />

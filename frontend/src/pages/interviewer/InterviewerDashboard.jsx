@@ -37,8 +37,10 @@ import { useAuth } from "../../context/AuthContext";
 import { getMyProfile } from "../../services/api/profileService";
 import {
   getMySlots,
-  createSlot,
   deleteSlot,
+  getBookingRequests,
+  acceptBookingRequest,
+  rejectBookingRequest,
 } from "../../services/api/interviewerService";
 import Slots from "./Slots";
 const FontLoader = () => (
@@ -389,6 +391,47 @@ const formatDate = (iso) =>
     day: "numeric",
   });
 
+const formatTimeRange = (startIso, endIso) => {
+  if (!startIso) return "—";
+  const fmt = (iso) =>
+    new Date(iso).toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  return endIso ? `${fmt(startIso)} – ${fmt(endIso)}` : fmt(startIso);
+};
+
+const mapBookingToRequest = (booking) => ({
+  id: booking._id,
+  slotId: booking.slot?._id || booking.slot,
+  candidateName: booking.candidate?.fullName || "Candidate",
+  avatarUrl: booking.candidate?.profile?.avatar || "",
+  targetRole:
+    booking.targetRole ||
+    booking.candidate?.candidateProfile?.degree ||
+    "Mock Interview",
+  skills: booking.candidate?.candidateProfile?.skills || [],
+  resumeUrl: booking.candidate?.candidateProfile?.resumeUrl || "",
+  notes: booking.notes || "",
+  slotStart: booking.slot?.startTime,
+  slotEnd: booking.slot?.endTime,
+  requestedAt: booking.createdAt ? formatDate(booking.createdAt) : "Recently",
+});
+
+const mapBookingToInterview = (booking) => ({
+  id: booking._id,
+  candidateName: booking.candidate?.fullName || "Candidate",
+  avatarUrl: booking.candidate?.profile?.avatar || "",
+  targetRole:
+    booking.targetRole ||
+    booking.candidate?.candidateProfile?.degree ||
+    "Mock Interview",
+  date: booking.slot?.startTime || booking.createdAt,
+  time: formatTimeRange(booking.slot?.startTime, booking.slot?.endTime),
+  status: "Confirmed",
+  meetingLink: booking.meetingLink || "",
+});
+
 /* ---------------------------------------------------------------------------
  * Navbar
  * ------------------------------------------------------------------------- */
@@ -601,37 +644,56 @@ const statusTone = { Confirmed: "teal", Pending: "amber", Completed: "slate" };
 const UpcomingInterviews = ({ interviews }) => (
   <Card className="p-6">
     <SectionHeader eyebrow="Schedule" title="Upcoming interviews" />
-    <div className="space-y-3">
-      {interviews.map((iv, i) => (
-        <motion.div
-          key={iv.id}
-          initial={{ opacity: 0, x: -8 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.3, delay: i * 0.04 }}
-          className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 p-4 rounded-xl border border-(--line) hover:border-indigo-200 hover:bg-indigo-50/30 transition-colors"
-        >
-          <Avatar name={iv.candidateName} size={42} />
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-(--ink) truncate">
-              {iv.candidateName}
-            </p>
-            <p className="text-xs text-(--muted) truncate">{iv.targetRole}</p>
-          </div>
-          <div className="flex items-center gap-4 text-xs text-(--muted)">
-            <span className="flex items-center gap-1 ih-mono">
-              <CalendarClock size={13} /> {formatDate(iv.date)}
-            </span>
-            <span className="flex items-center gap-1 ih-mono">
-              <Clock size={13} /> {iv.time}
-            </span>
-          </div>
-          <Badge tone={statusTone[iv.status] || "slate"}>{iv.status}</Badge>
-          <Button size="sm" variant="teal">
-            <Video size={13} /> Join
-          </Button>
-        </motion.div>
-      ))}
-    </div>
+    {interviews.length === 0 ? (
+      <EmptyState
+        icon={CalendarClock}
+        title="No upcoming interviews"
+        detail="Accepted booking requests will appear here."
+      />
+    ) : (
+      <div className="space-y-3">
+        {interviews.map((iv, i) => (
+          <motion.div
+            key={iv.id}
+            initial={{ opacity: 0, x: -8 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.3, delay: i * 0.04 }}
+            className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 p-4 rounded-xl border border-(--line) hover:border-indigo-200 hover:bg-indigo-50/30 transition-colors"
+          >
+            <Avatar src={iv.avatarUrl} name={iv.candidateName} size={42} />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-(--ink) truncate">
+                {iv.candidateName}
+              </p>
+              <p className="text-xs text-(--muted) truncate">{iv.targetRole}</p>
+            </div>
+            <div className="flex items-center gap-4 text-xs text-(--muted)">
+              <span className="flex items-center gap-1 ih-mono">
+                <CalendarClock size={13} /> {formatDate(iv.date)}
+              </span>
+              <span className="flex items-center gap-1 ih-mono">
+                <Clock size={13} /> {iv.time}
+              </span>
+            </div>
+            <Badge tone={statusTone[iv.status] || "slate"}>{iv.status}</Badge>
+            {iv.meetingLink ? (
+              <a
+                href={iv.meetingLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 font-medium rounded-xl transition-all duration-200 text-xs px-3 py-1.5 bg-[var(--teal)] text-white hover:brightness-95 shadow-sm"
+              >
+                <Video size={13} /> Join
+              </a>
+            ) : (
+              <Button size="sm" variant="subtle" disabled>
+                <Video size={13} /> Scheduled
+              </Button>
+            )}
+          </motion.div>
+        ))}
+      </div>
+    )}
   </Card>
 );
 
@@ -639,7 +701,7 @@ const UpcomingInterviews = ({ interviews }) => (
  * Booking Requests
  * ------------------------------------------------------------------------- */
 
-const BookingRequests = ({ requests, onAccept, onReject }) => (
+const BookingRequests = ({ requests, onAccept, onReject, actionLoadingId }) => (
   <Card className="p-6">
     <SectionHeader
       eyebrow="Inbox"
@@ -654,56 +716,89 @@ const BookingRequests = ({ requests, onAccept, onReject }) => (
       />
     ) : (
       <div className="grid sm:grid-cols-2 gap-4">
-        {requests.map((req, i) => (
-          <motion.div
-            key={req.id}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: i * 0.05 }}
-            className="p-4 rounded-xl border border-(--line) hover:shadow-md transition-shadow flex flex-col gap-3"
-          >
-            <div className="flex items-center gap-3">
-              <Avatar name={req.candidateName} size={38} />
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-(--ink) truncate">
-                  {req.candidateName}
-                </p>
-                <p className="text-xs text-(--muted) truncate">
-                  {req.targetRole}
-                </p>
+        {requests.map((req, i) => {
+          const busy = actionLoadingId === req.id;
+          return (
+            <motion.div
+              key={req.id}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, delay: i * 0.05 }}
+              className="p-4 rounded-xl border border-(--line) hover:shadow-md transition-shadow flex flex-col gap-3"
+            >
+              <div className="flex items-center gap-3">
+                <Avatar src={req.avatarUrl} name={req.candidateName} size={38} />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-(--ink) truncate">
+                    {req.candidateName}
+                  </p>
+                  <p className="text-xs text-(--muted) truncate">
+                    {req.targetRole}
+                  </p>
+                </div>
               </div>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {req.skills.map((s) => (
-                <Badge key={s} tone="slate">
-                  {s}
-                </Badge>
-              ))}
-            </div>
-            <p className="ih-mono text-[10px] text-slate-400">
-              {req.requestedAt}
-            </p>
-            <div className="flex items-center gap-2 mt-1">
-              <Button size="sm" variant="subtle" className="flex-1">
-                <FileText size={13} /> Resume
-              </Button>
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => onAccept(req.id)}
-              >
-                <CheckCircle2 size={13} />
-              </Button>
-              <Button
-                size="sm"
-                variant="danger"
-                onClick={() => onReject(req.id)}
-              >
-                <XCircle size={13} />
-              </Button>
-            </div>
-          </motion.div>
-        ))}
+              {req.slotStart && (
+                <div className="flex flex-wrap items-center gap-3 text-xs text-(--muted) bg-slate-50 rounded-lg px-2.5 py-2">
+                  <span className="flex items-center gap-1 ih-mono">
+                    <CalendarClock size={12} /> {formatDate(req.slotStart)}
+                  </span>
+                  <span className="flex items-center gap-1 ih-mono">
+                    <Clock size={12} /> {formatTimeRange(req.slotStart, req.slotEnd)}
+                  </span>
+                </div>
+              )}
+              {req.skills.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {req.skills.slice(0, 5).map((s) => (
+                    <Badge key={s} tone="slate">
+                      {s}
+                    </Badge>
+                  ))}
+                </div>
+              )}
+              {req.notes && (
+                <p className="text-xs text-(--muted) line-clamp-2">{req.notes}</p>
+              )}
+              <p className="ih-mono text-[10px] text-slate-400">
+                Requested {req.requestedAt}
+              </p>
+              <div className="flex items-center gap-2 mt-auto pt-1">
+                {req.resumeUrl ? (
+                  <a
+                    href={req.resumeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 font-medium rounded-xl transition-all duration-200 text-xs px-3 py-1.5 bg-[var(--canvas)] text-[var(--ink)] hover:bg-[#EBEDF7]"
+                  >
+                    <FileText size={13} /> Resume
+                  </a>
+                ) : (
+                  <Button size="sm" variant="subtle" className="flex-1" disabled>
+                    <FileText size={13} /> No Resume
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={busy}
+                  onClick={() => onAccept(req.id)}
+                  aria-label="Accept request"
+                >
+                  <CheckCircle2 size={13} />
+                </Button>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  disabled={busy}
+                  onClick={() => onReject(req.id)}
+                  aria-label="Reject request"
+                >
+                  <XCircle size={13} />
+                </Button>
+              </div>
+            </motion.div>
+          );
+        })}
       </div>
     )}
   </Card>
@@ -1145,28 +1240,55 @@ export default function InterviewerDashboard() {
   const [feedback, setFeedback] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [showAddSlot, setShowAddSlot] = useState(false);
+  const [actionLoadingId, setActionLoadingId] = useState(null);
 
   useEffect(() => {
     let mounted = true;
 
-    Promise.all([
+    Promise.allSettled([
       interviewerService.getProfile(),
       interviewerService.getStats(),
-      interviewerService.getUpcomingInterviews(),
-      interviewerService.getBookingRequests(),
+      getBookingRequests("Accepted"),
+      getBookingRequests("Pending"),
       getMySlots(),
       interviewerService.getFeedbackHistory(),
       interviewerService.getNotifications(),
     ]).then(([p, s, iv, req, sl, fb, notif]) => {
       if (!mounted) return;
 
-      setInterviewer(p);
-      setStats(s);
-      setInterviews(iv);
-      setRequests(req);
-      setSlots(sl.slots);
-      setFeedback(fb);
-      setNotifications(notif);
+      const acceptedList =
+        iv.status === "fulfilled"
+          ? (iv.value.requests || []).map(mapBookingToInterview)
+          : [];
+      const pendingList =
+        req.status === "fulfilled"
+          ? (req.value.requests || []).map(mapBookingToRequest)
+          : [];
+      const slotList = sl.status === "fulfilled" ? sl.value.slots || [] : [];
+
+      if (p.status === "fulfilled") setInterviewer(p.value);
+      setInterviews(acceptedList);
+      setRequests(pendingList);
+      setSlots(slotList);
+      if (fb.status === "fulfilled") setFeedback(fb.value);
+      if (notif.status === "fulfilled") setNotifications(notif.value);
+
+      const baseStats =
+        s.status === "fulfilled"
+          ? s.value
+          : {
+              totalInterviews: 0,
+              upcomingInterviews: 0,
+              availableSlots: 0,
+              averageRating: 0,
+            };
+
+      setStats({
+        ...baseStats,
+        upcomingInterviews: acceptedList.length,
+        availableSlots: slotList.filter((item) => item.status === "Available")
+          .length,
+      });
       setLoading(false);
     });
 
@@ -1175,18 +1297,63 @@ export default function InterviewerDashboard() {
     };
   }, []);
 
-  const handleAccept = (id) => {
-    interviewerService.acceptRequest(id).then(() => {
-      setRequests((prev) => prev.filter((r) => r.id !== id));
+  const handleAccept = async (id) => {
+    try {
+      setActionLoadingId(id);
+      const data = await acceptBookingRequest(id);
+      const acceptedBooking = data.booking;
+      const acceptedSlotId = acceptedBooking?.slot?._id || acceptedBooking?.slot;
+
+      setRequests((prev) =>
+        prev.filter(
+          (r) => r.id !== id && (!acceptedSlotId || r.slotId !== acceptedSlotId),
+        ),
+      );
+
+      if (acceptedBooking) {
+        setInterviews((prev) => [
+          mapBookingToInterview(acceptedBooking),
+          ...prev,
+        ]);
+      }
+
+      if (acceptedSlotId) {
+        setSlots((prev) =>
+          prev.map((slot) =>
+            slot._id === acceptedSlotId ? { ...slot, status: "Booked" } : slot,
+          ),
+        );
+      }
+
+      setStats((prev) => ({
+        ...prev,
+        upcomingInterviews: prev.upcomingInterviews + 1,
+        availableSlots: Math.max(0, prev.availableSlots - 1),
+      }));
+
       toast.success("Booking request accepted");
-    });
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Failed to accept booking request",
+      );
+    } finally {
+      setActionLoadingId(null);
+    }
   };
 
-  const handleReject = (id) => {
-    interviewerService.rejectRequest(id).then(() => {
+  const handleReject = async (id) => {
+    try {
+      setActionLoadingId(id);
+      await rejectBookingRequest(id);
       setRequests((prev) => prev.filter((r) => r.id !== id));
-      toast.error("Booking request declined");
-    });
+      toast.success("Booking request rejected");
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Failed to reject booking request",
+      );
+    } finally {
+      setActionLoadingId(null);
+    }
   };
 
   const handleAddSlot = () => {
@@ -1268,6 +1435,7 @@ export default function InterviewerDashboard() {
               requests={requests}
               onAccept={handleAccept}
               onReject={handleReject}
+              actionLoadingId={actionLoadingId}
             />
             <SlotManagement
               slots={slots}
