@@ -1,18 +1,15 @@
-import React, { useState, useMemo, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { NavLink } from "react-router-dom";
+import { useState, useMemo, useEffect } from "react";
+import { motion } from "framer-motion";
+import { NavLink, Link } from "react-router-dom";
 import { getMyProfile } from "../../services/api/profileService";
+import { getMyBookings } from "../../services/api/bookingService";
+import { getInterviewers } from "../../services/api/interviewerService";
 import {
   Search,
-  Bell,
-  LogOut,
-  ChevronDown,
   Calendar,
   Clock,
   Video,
   Star,
-  Users,
-  Award,
   CheckCircle2,
   TrendingUp,
   Upload,
@@ -21,18 +18,15 @@ import {
   Pencil,
   ChevronRight,
   Briefcase,
-  MessageSquare,
   Zap,
-  BarChart3,
-  MapPin,
-  X,
-  Menu,
   ArrowUpRight,
-  Check,
   CheckCircleIcon,
+  CalendarClock,
+  XCircle,
+  Hourglass,
+  Loader2,
 } from "lucide-react";
 import Navbar from "../../components/Navbar";
-import { useAuth } from "../../context/AuthContext";
 
 const FontLoader = () => (
   <style>{`
@@ -112,140 +106,52 @@ const Avatar = ({ src, name, size = 40 }) => {
   );
 };
 
-const STATS = [
-  {
-    label: "Total Interviews",
-    value: "0",
-    icon: Briefcase,
-    tint: "bg-indigo-50 text-indigo-600",
-  },
-  {
-    label: "Upcoming Interviews",
-    value: "0",
-    icon: Calendar,
-    tint: "bg-amber-50 text-amber-600",
-  },
-  {
-    label: "Completed Interviews",
-    value: "0",
-    icon: CheckCircle2,
-    tint: "bg-emerald-50 text-emerald-600",
-  },
-  {
-    label: "Avg. Feedback Score",
-    value: "0",
-    suffix: "/10",
-    icon: TrendingUp,
-    tint: "bg-violet-50 text-violet-600",
-  },
-];
-
-const PROFILE_TASKS = [
-  { id: "photo", label: "Upload photo", done: false, icon: Upload },
-  { id: "resume", label: "Upload resume", done: false, icon: FileText },
-  { id: "skills", label: "Add skills", done: false, icon: Zap },
-  { id: "role", label: "Add target role", done: false, icon: Target },
-];
-
-const UPCOMING_INTERVIEW = {
-  interviewer: "Rohan Mehta",
-  company: "Amazon",
-  role: "SDE-2 Mock — System Design",
-  date: "July 7, 2026",
-  time: "5:30 PM – 6:30 PM IST",
-  status: "Confirmed",
-  avatar:
-    "https://api.dicebear.com/7.x/notionists/svg?seed=Rohan&backgroundColor=F1F5F9",
-};
-
-const INTERVIEWERS = [
-  {
-    id: 1,
-    name: "Priya Nair",
-    company: "Google",
-    experience: "7 yrs experience",
-    skills: ["DSA", "System Design"],
-    rating: 4.9,
-    avatar:
-      "https://api.dicebear.com/7.x/notionists/svg?seed=Priya&backgroundColor=EEF2FF",
-  },
-  {
-    id: 2,
-    name: "Karan Malhotra",
-    company: "Microsoft",
-    experience: "6 yrs experience",
-    skills: ["React", "Frontend"],
-    rating: 4.8,
-    avatar:
-      "https://api.dicebear.com/7.x/notionists/svg?seed=Karan&backgroundColor=F1F5F9",
-  },
-  {
-    id: 3,
-    name: "Sara Iyer",
-    company: "Flipkart",
-    experience: "5 yrs experience",
-    skills: ["Node.js", "APIs"],
-    rating: 4.7,
-    avatar:
-      "https://api.dicebear.com/7.x/notionists/svg?seed=Sara&backgroundColor=FEF3C7",
-  },
-];
-
-const RECENT_FEEDBACK = {
-  interviewer: "Vikram Rao",
-  company: "Adobe",
-  date: "June 28, 2026",
-  overall: 8.6,
-  scores: [
-    { label: "Technical", value: 8.8, icon: BarChart3 },
-    { label: "Communication", value: 8.2, icon: MessageSquare },
-    { label: "Problem Solving", value: 9.0, icon: Zap },
-    { label: "Confidence", value: 8.4, icon: TrendingUp },
-  ],
-  summary:
-    "Strong grasp of core data structures and clear articulation of trade-offs. Focus next on structuring answers with a brief plan before diving in.",
-};
-
-const NOTIFICATIONS = [
-  {
-    id: 1,
-    type: "booking",
-    title: "Booking accepted",
-    detail: "Rohan Mehta confirmed your System Design slot.",
-    time: "2h ago",
-  },
-  {
-    id: 2,
-    type: "feedback",
-    title: "Feedback received",
-    detail: "Vikram Rao shared feedback for your Adobe mock.",
-    time: "1d ago",
-  },
-  {
-    id: 3,
-    type: "reminder",
-    title: "Interview reminder",
-    detail: "Your interview with Rohan Mehta is in 4 days.",
-    time: "1d ago",
-  },
-];
-
 const QUICK_ACTIONS = [
-  { label: "Browse Interviewers", icon: Search, primary: true },
-  { label: "Book Interview", icon: Calendar, primary: false },
-  { label: "View Feedback", icon: FileText, primary: false },
-  { label: "Complete Profile", icon: Pencil, primary: false },
+  {
+    label: "Browse Interviewers",
+    to: "/candidate/interviewers",
+    icon: Search,
+    primary: true,
+  },
+  {
+    label: "My Bookings",
+    to: "/candidate/bookings",
+    icon: Calendar,
+    primary: false,
+  },
+  {
+    label: "Book Interview",
+    to: "/candidate/interviewers",
+    icon: CalendarClock,
+    primary: false,
+  },
+  {
+    label: "Complete Profile",
+    to: "/candidateprofile",
+    icon: Pencil,
+    primary: false,
+  },
 ];
 
-/* --------------------------------- Utils --------------------------------- */
+const formatBookingDate = (isoString) => {
+  if (!isoString) return "—";
+  return new Date(isoString).toLocaleDateString("en-IN", {
+    weekday: "short",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+};
 
-const today = new Date("2026-07-03T09:00:00");
-const formattedDate = today.toLocaleDateString("en-US", {
-  weekday: "long",
-  year: "numeric",
-  month: "long",
-  day: "numeric",
-});
+const formatBookingTimeRange = (startIso, endIso) => {
+  if (!startIso) return "—";
+  const fmt = (iso) =>
+    new Date(iso).toLocaleTimeString("en-IN", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  return endIso ? `${fmt(startIso)} – ${fmt(endIso)}` : fmt(startIso);
+};
 
 /* --------------------------------- Navbar --------------------------------- */
 
@@ -276,11 +182,11 @@ const WelcomeSection = ({ currentUser }) => (
         <div className="flex flex-wrap items-center gap-2 mt-4">
           <Badge tone="teal" className="bg-white/10 text-teal-200">
             <Briefcase size={12} />{" "}
-            {currentUser?.candidateProfile?.degree.toUpperCase()}
+            {(currentUser?.candidateProfile?.degree || "Candidate").toUpperCase()}
           </Badge>
           <Badge tone="indigo" className="bg-white/10 text-indigo-100">
             <TrendingUp size={12} />{" "}
-            {currentUser?.candidateProfile?.courseDuration} yrs
+            {currentUser?.candidateProfile?.courseDuration || 0} yrs
           </Badge>
         </div>
       </div>
@@ -294,13 +200,15 @@ const WelcomeSection = ({ currentUser }) => (
         <div>
           <p className="font-semibold">{currentUser?.fullName}</p>
           <p className="text-xs text-white/60">
-            {currentUser?.role?.charAt(0).toUpperCase() +
-              currentUser?.role?.slice(1)}
+            {currentUser?.role
+              ? currentUser.role.charAt(0).toUpperCase() +
+                currentUser.role.slice(1)
+              : "Candidate"}
           </p>
           <div className="flex items-center gap-1 mt-1">
             <Star size={12} className="fill-(--amber) text-(--amber)" />
             <span className="text-xs font-medium">
-              {currentUser?.candidateProfile.rating}
+              {currentUser?.candidateProfile?.rating ?? 0}
             </span>
           </div>
         </div>
@@ -333,10 +241,38 @@ function StatCard({ stat }) {
   );
 }
 
-function StatsGrid() {
+function StatsGrid({ stats }) {
+  const items = [
+    {
+      label: "Total Interviews",
+      value: String(stats.totalInterviews),
+      icon: Briefcase,
+      tint: "bg-indigo-50 text-indigo-600",
+    },
+    {
+      label: "Upcoming Interviews",
+      value: String(stats.upcomingInterviews),
+      icon: Calendar,
+      tint: "bg-amber-50 text-amber-600",
+    },
+    {
+      label: "Completed Interviews",
+      value: String(stats.completedInterviews),
+      icon: CheckCircle2,
+      tint: "bg-emerald-50 text-emerald-600",
+    },
+    {
+      label: "Avg. Feedback Score",
+      value: String(stats.avgFeedbackScore),
+      suffix: "/10",
+      icon: TrendingUp,
+      tint: "bg-violet-50 text-violet-600",
+    },
+  ];
+
   return (
     <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      {STATS.map((s) => (
+      {items.map((s) => (
         <StatCard key={s.label} stat={s} />
       ))}
     </section>
@@ -346,13 +282,43 @@ function StatsGrid() {
 /* -------------------------- Profile completion --------------------------- */
 
 function ProfileCompletionCard({ currentUser }) {
+  const tasks = [
+    {
+      id: "photo",
+      label: "Upload photo",
+      done: Boolean(currentUser?.profile?.avatar),
+      icon: Upload,
+    },
+    {
+      id: "resume",
+      label: "Upload resume",
+      done: Boolean(currentUser?.candidateProfile?.resumeUrl),
+      icon: FileText,
+    },
+    {
+      id: "skills",
+      label: "Add skills",
+      done: (currentUser?.candidateProfile?.skills?.length || 0) > 0,
+      icon: Zap,
+    },
+    {
+      id: "degree",
+      label: "Add degree & college",
+      done: Boolean(
+        currentUser?.candidateProfile?.degree &&
+          currentUser?.candidateProfile?.college,
+      ),
+      icon: Target,
+    },
+  ];
+
   const completedFields = [
     currentUser?.profile?.avatar,
     currentUser?.profile?.phone,
     currentUser?.profile?.bio,
     currentUser?.candidateProfile?.degree,
     currentUser?.candidateProfile?.college,
-    currentUser?.candidateProfile?.experience,
+    currentUser?.candidateProfile?.graduationYear,
     currentUser?.candidateProfile?.resumeUrl,
     currentUser?.candidateProfile?.skills?.length > 0,
   ].filter(Boolean).length;
@@ -377,7 +343,7 @@ function ProfileCompletionCard({ currentUser }) {
       </div>
 
       <ul className="mt-4 space-y-2">
-        {PROFILE_TASKS.map((task) => {
+        {tasks.map((task) => {
           const Icon = task.icon;
           return (
             <li key={task.id} className="flex items-center gap-2.5 text-sm">
@@ -416,9 +382,11 @@ function ProfileCompletionCard({ currentUser }) {
 
 function StatusBadge({ status }) {
   const styles =
-    status === "Confirmed"
+    status === "Accepted" || status === "Confirmed"
       ? "bg-emerald-50 text-emerald-600"
-      : "bg-amber-50 text-amber-600";
+      : status === "Rejected"
+        ? "bg-rose-50 text-rose-600"
+        : "bg-amber-50 text-amber-600";
   return (
     <span
       className={`text-xs font-semibold px-2.5 py-1 rounded-full ${styles}`}
@@ -428,46 +396,113 @@ function StatusBadge({ status }) {
   );
 }
 
-function UpcomingInterviewCard() {
-  const iv = UPCOMING_INTERVIEW;
+function UpcomingInterviewCard({ booking }) {
+  if (!booking) {
+    return (
+      <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="ih-display font-semibold text-slate-900">
+            Upcoming interview
+          </h3>
+          <Link
+            to="/candidate/bookings"
+            className="text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+          >
+            My Bookings →
+          </Link>
+        </div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl bg-slate-50 p-4">
+          <div className="flex items-center gap-3">
+            <span className="h-10 w-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+              <CalendarClock size={18} />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-slate-800">
+                No upcoming interviews scheduled
+              </p>
+              <p className="text-xs text-slate-500">
+                Book an available slot with an interviewer to get started.
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/candidate/interviewers"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold px-4 py-2.5 hover:bg-indigo-700 transition-colors shrink-0"
+          >
+            Find Interviewers
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const interviewer = booking.interviewer || {};
+  const slot = booking.slot || {};
+  const roleCompany = [
+    booking.targetRole || interviewer.interviewerProfile?.designation,
+    interviewer.interviewerProfile?.company,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
       <div className="flex items-center justify-between mb-4">
         <h3 className="ih-display font-semibold text-slate-900">
-          Upcoming interview
+          {booking.status === "Accepted"
+            ? "Upcoming interview"
+            : "Latest booking request"}
         </h3>
-        <StatusBadge status={iv.status} />
+        <StatusBadge
+          status={booking.status === "Accepted" ? "Confirmed" : booking.status}
+        />
       </div>
 
       <div className="flex flex-col sm:flex-row sm:items-center gap-4">
         <div className="flex items-center gap-3 flex-1 min-w-0">
-          <img
-            src={iv.avatar}
-            alt={iv.interviewer}
-            className="h-12 w-12 rounded-full bg-slate-100 object-cover shrink-0"
+          <Avatar
+            src={interviewer.profile?.avatar}
+            name={interviewer.fullName || "Interviewer"}
+            size={48}
           />
           <div className="min-w-0">
             <p className="font-semibold text-slate-800 truncate">
-              {iv.interviewer}
+              {interviewer.fullName || "Interviewer"}
             </p>
             <p className="text-sm text-slate-500 truncate">
-              {iv.role} · {iv.company}
+              {roleCompany || "Mock Interview"}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-4 text-sm text-slate-500 sm:border-l sm:border-slate-100 sm:pl-4">
           <span className="flex items-center gap-1.5">
-            <Calendar size={15} className="text-slate-400" /> {iv.date}
+            <Calendar size={15} className="text-slate-400" />{" "}
+            {formatBookingDate(slot.startTime)}
           </span>
           <span className="flex items-center gap-1.5">
-            <Clock size={15} className="text-slate-400" /> {iv.time}
+            <Clock size={15} className="text-slate-400" />{" "}
+            {formatBookingTimeRange(slot.startTime, slot.endTime)}
           </span>
         </div>
 
-        <button className="flex items-center justify-center gap-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold px-4 py-2.5 hover:bg-indigo-700 active:scale-[0.98] transition-all duration-200 shrink-0">
-          <Video size={15} /> Join meeting
-        </button>
+        {booking.status === "Accepted" && booking.meetingLink ? (
+          <a
+            href={booking.meetingLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-center gap-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold px-4 py-2.5 hover:bg-indigo-700 active:scale-[0.98] transition-all duration-200 shrink-0"
+          >
+            <Video size={15} /> Join meeting
+          </a>
+        ) : (
+          <Link
+            to="/candidate/bookings"
+            className="flex items-center justify-center gap-2 rounded-xl bg-indigo-50 text-indigo-700 text-sm font-semibold px-4 py-2.5 hover:bg-indigo-100 transition-all duration-200 shrink-0"
+          >
+            View booking
+          </Link>
+        )}
       </div>
     </div>
   );
@@ -476,31 +511,37 @@ function UpcomingInterviewCard() {
 /* ------------------------------ Interviewers ------------------------------ */
 
 function InterviewerCard({ interviewer }) {
+  const skills = interviewer.interviewerProfile?.expertise || [];
+  const experience = interviewer.interviewerProfile?.yearsOfExperience ?? 0;
+  const rating = interviewer.interviewerProfile?.rating ?? 0;
+
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col hover:shadow-md hover:-translate-y-0.5 transition-all duration-200">
       <div className="flex items-center gap-3">
-        <img
-          src={interviewer.avatar}
-          alt={interviewer.name}
-          className="h-12 w-12 rounded-full bg-slate-100 object-cover"
+        <Avatar
+          src={interviewer.profile?.avatar}
+          name={interviewer.fullName}
+          size={48}
         />
         <div className="min-w-0">
           <p className="font-semibold text-slate-800 truncate">
-            {interviewer.name}
+            {interviewer.fullName}
           </p>
           <p className="text-sm text-slate-500 truncate">
-            {interviewer.company}
+            {interviewer.interviewerProfile?.company ||
+              interviewer.interviewerProfile?.designation ||
+              "Interviewer"}
           </p>
         </div>
       </div>
 
       <p className="mt-3 text-sm text-slate-500 flex items-center gap-1.5">
-        <Briefcase size={14} className="text-slate-400" />{" "}
-        {interviewer.experience}
+        <Briefcase size={14} className="text-slate-400" /> {experience} yrs
+        experience
       </p>
 
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {interviewer.skills.map((skill) => (
+      <div className="mt-3 flex flex-wrap gap-1.5 min-h-[26px]">
+        {skills.slice(0, 3).map((skill) => (
           <span
             key={skill}
             className="text-xs font-medium px-2 py-1 rounded-full bg-slate-100 text-slate-600"
@@ -510,13 +551,13 @@ function InterviewerCard({ interviewer }) {
         ))}
       </div>
 
-      <div className="mt-4 flex items-center justify-between pt-4 border-t border-slate-100">
+      <div className="mt-auto pt-4 flex items-center justify-between border-t border-slate-100">
         <span className="flex items-center gap-1 text-sm font-semibold text-slate-700">
           <Star size={14} className="fill-amber-400 text-amber-400" />
-          {interviewer.rating}
+          {Number(rating).toFixed(1)}
         </span>
         <NavLink
-          to="/interviewersdetails"
+          to={`/candidate/interviewers/${interviewer._id}`}
           className="flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:gap-1.5 transition-all duration-200"
         >
           View profile <ChevronRight size={14} />
@@ -526,7 +567,7 @@ function InterviewerCard({ interviewer }) {
   );
 }
 
-function BrowseInterviewers() {
+function BrowseInterviewers({ interviewers }) {
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
       <div className="flex items-center justify-between mb-4">
@@ -534,73 +575,42 @@ function BrowseInterviewers() {
           Browse interviewers
         </h3>
         <NavLink
-          to="/candidate/Interviewers"
+          to="/candidate/interviewers"
           className="flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:gap-1.5 transition-all duration-200"
         >
           See all <ChevronRight size={14} />
         </NavLink>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-        {INTERVIEWERS.map((iv) => (
-          <InterviewerCard key={iv.id} interviewer={iv} />
-        ))}
-      </div>
+
+      {interviewers.length === 0 ? (
+        <p className="text-sm text-slate-500 py-6 text-center rounded-xl bg-slate-50">
+          No interviewers available yet.
+        </p>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+          {interviewers.slice(0, 3).map((iv) => (
+            <InterviewerCard key={iv._id} interviewer={iv} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
 /* ------------------------------ Recent feedback ---------------------------- */
 
-function ScoreBar({ score }) {
-  const Icon = score.icon;
-  return (
-    <div>
-      <div className="flex items-center justify-between text-sm mb-1.5">
-        <span className="flex items-center gap-1.5 text-slate-500">
-          <Icon size={14} className="text-slate-400" /> {score.label}
-        </span>
-        <span className="font-semibold text-slate-700">{score.value}/10</span>
-      </div>
-      <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-        <div
-          className="h-full rounded-full bg-indigo-500 transition-all duration-500"
-          style={{ width: `${score.value * 10}%` }}
-        />
-      </div>
-    </div>
-  );
-}
-
 function RecentFeedback() {
-  const fb = RECENT_FEEDBACK;
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
-      <div className="flex items-start justify-between mb-5">
-        <div>
-          <h3 className="ih-display font-semibold text-slate-900">
-            Recent feedback
-          </h3>
-          <p className="text-sm text-slate-500 mt-0.5">
-            {fb.interviewer} · {fb.company} · {fb.date}
-          </p>
-        </div>
-        <div className="text-center shrink-0">
-          <p className="ih-display text-2xl font-bold text-emerald-600">
-            {fb.overall}
-          </p>
-          <p className="text-xs text-slate-400">Overall</p>
-        </div>
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="ih-display font-semibold text-slate-900">
+          Recent feedback
+        </h3>
       </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
-        {fb.scores.map((s) => (
-          <ScoreBar key={s.label} score={s} />
-        ))}
+      <div className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">
+        No interview feedback yet. Feedback shared by interviewers after your
+        mock interviews will appear here.
       </div>
-
-      <p className="mt-5 text-sm text-slate-500 leading-relaxed border-t border-slate-100 pt-4">
-        {fb.summary}
-      </p>
     </div>
   );
 }
@@ -616,8 +626,9 @@ function QuickActions() {
         {QUICK_ACTIONS.map((action) => {
           const Icon = action.icon;
           return (
-            <button
+            <Link
               key={action.label}
+              to={action.to}
               className={`flex flex-col items-start gap-2.5 rounded-xl p-3.5 text-left text-sm font-semibold transition-all duration-200 hover:-translate-y-0.5 ${
                 action.primary
                   ? "bg-indigo-600 text-white hover:bg-indigo-700"
@@ -626,7 +637,7 @@ function QuickActions() {
             >
               <Icon size={17} />
               <span className="leading-tight">{action.label}</span>
-            </button>
+            </Link>
           );
         })}
       </div>
@@ -637,12 +648,42 @@ function QuickActions() {
 /* ----------------------------- Notifications panel -------------------------- */
 
 const NOTIF_STYLES = {
-  booking: { icon: CheckCircle2, tint: "bg-emerald-50 text-emerald-600" },
-  feedback: { icon: FileText, tint: "bg-indigo-50 text-indigo-600" },
-  reminder: { icon: Bell, tint: "bg-amber-50 text-amber-600" },
+  Accepted: {
+    icon: CheckCircle2,
+    tint: "bg-emerald-50 text-emerald-600",
+    title: "Booking accepted",
+  },
+  Rejected: {
+    icon: XCircle,
+    tint: "bg-rose-50 text-rose-600",
+    title: "Booking declined",
+  },
+  Pending: {
+    icon: Hourglass,
+    tint: "bg-amber-50 text-amber-600",
+    title: "Request pending",
+  },
 };
 
-function NotificationsPanel() {
+function NotificationsPanel({ bookings }) {
+  const notifications = bookings.slice(0, 4).map((b) => {
+    const interviewerName = b.interviewer?.fullName || "an interviewer";
+    const slotDate = formatBookingDate(b.slot?.startTime);
+    const detail =
+      b.status === "Accepted"
+        ? `${interviewerName} confirmed your slot on ${slotDate}.`
+        : b.status === "Rejected"
+          ? `${interviewerName} declined your request for ${slotDate}.`
+          : `Waiting for ${interviewerName} to review ${slotDate}.`;
+
+    return {
+      id: b._id,
+      status: b.status,
+      detail,
+      time: formatBookingDate(b.updatedAt || b.createdAt),
+    };
+  });
+
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-5">
       <div className="flex items-center justify-between mb-4">
@@ -650,34 +691,45 @@ function NotificationsPanel() {
           Notifications
         </h3>
         <span className="text-xs font-semibold text-indigo-600 bg-indigo-50 rounded-full px-2 py-0.5">
-          {NOTIFICATIONS.length} new
+          {notifications.length} recent
         </span>
       </div>
 
-      <ul className="space-y-3">
-        {NOTIFICATIONS.map((n) => {
-          const meta = NOTIF_STYLES[n.type];
-          const Icon = meta.icon;
-          return (
-            <li key={n.id} className="flex gap-3">
-              <span
-                className={`h-8 w-8 rounded-full flex items-center justify-center shrink-0 ${meta.tint}`}
-              >
-                <Icon size={14} />
-              </span>
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-slate-800">{n.title}</p>
-                <p className="text-sm text-slate-500 truncate">{n.detail}</p>
-                <p className="text-xs text-slate-400 mt-0.5">{n.time}</p>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      {notifications.length === 0 ? (
+        <p className="text-sm text-slate-500 rounded-xl bg-slate-50 p-4 text-center">
+          No notifications yet.
+        </p>
+      ) : (
+        <ul className="space-y-3">
+          {notifications.map((n) => {
+            const meta = NOTIF_STYLES[n.status] || NOTIF_STYLES.Pending;
+            const Icon = meta.icon;
+            return (
+              <li key={n.id} className="flex gap-3">
+                <span
+                  className={`h-8 w-8 rounded-full flex items-center justify-center shrink-0 ${meta.tint}`}
+                >
+                  <Icon size={14} />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-slate-800">
+                    {meta.title}
+                  </p>
+                  <p className="text-sm text-slate-500 truncate">{n.detail}</p>
+                  <p className="text-xs text-slate-400 mt-0.5">{n.time}</p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
-      <button className="mt-4 w-full text-sm font-semibold text-indigo-600 hover:text-indigo-700 transition-colors duration-200 flex items-center justify-center gap-1">
-        View all notifications <ArrowUpRight size={14} />
-      </button>
+      <Link
+        to="/candidate/bookings"
+        className="mt-4 w-full text-sm font-semibold text-indigo-600 hover:text-indigo-700 transition-colors duration-200 flex items-center justify-center gap-1"
+      >
+        View all bookings <ArrowUpRight size={14} />
+      </Link>
     </div>
   );
 }
@@ -713,28 +765,97 @@ const Footer = () => (
 /* ---------------------------------- Page ----------------------------------- */
 
 export default function CandidateDashboard() {
-  const { user } = useAuth();
-
   const [profile, setProfile] = useState(null);
+  const [bookings, setBookings] = useState([]);
+  const [interviewers, setInterviewers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [referenceNow, setReferenceNow] = useState(() => Date.now());
 
   const currentUser = profile;
 
   useEffect(() => {
-    const fetchProfile = async () => {
+    let mounted = true;
+
+    const fetchDashboardData = async () => {
       try {
-        const response = await getMyProfile();
-        // console.log(response);
-        setProfile(response.user);
+        setLoading(true);
+        const [profileRes, bookingsRes, interviewersRes] =
+          await Promise.allSettled([
+            getMyProfile(),
+            getMyBookings(),
+            getInterviewers(),
+          ]);
+
+        if (!mounted) return;
+
+        if (profileRes.status === "fulfilled") {
+          setProfile(profileRes.value.user);
+        }
+        if (bookingsRes.status === "fulfilled") {
+          setBookings(bookingsRes.value.bookings || []);
+        }
+        if (interviewersRes.status === "fulfilled") {
+          setInterviewers(interviewersRes.value.interviewers || []);
+        }
+        setReferenceNow(Date.now());
       } catch (error) {
         console.error(error);
       } finally {
-        setLoading(false);
+        if (mounted) setLoading(false);
       }
     };
 
-    fetchProfile();
+    fetchDashboardData();
+
+    return () => {
+      mounted = false;
+    };
   }, []);
+
+  const stats = useMemo(() => {
+    const accepted = bookings.filter((b) => b.status === "Accepted");
+    const upcoming = accepted.filter((b) => {
+      const endMs = new Date(
+        b.slot?.endTime || b.slot?.startTime || 0,
+      ).getTime();
+      return endMs >= referenceNow;
+    });
+    const completed = accepted.filter((b) => {
+      const endMs = new Date(
+        b.slot?.endTime || b.slot?.startTime || 0,
+      ).getTime();
+      return endMs < referenceNow;
+    });
+
+    return {
+      totalInterviews: accepted.length,
+      upcomingInterviews: upcoming.length,
+      completedInterviews: completed.length,
+      avgFeedbackScore: 0,
+    };
+  }, [bookings, referenceNow]);
+
+  const highlightedBooking = useMemo(() => {
+    const upcomingAccepted = bookings
+      .filter((b) => {
+        if (b.status !== "Accepted") return false;
+        const endMs = new Date(
+          b.slot?.endTime || b.slot?.startTime || 0,
+        ).getTime();
+        return endMs >= referenceNow;
+      })
+      .sort(
+        (a, b) =>
+          new Date(a.slot?.startTime || 0).getTime() -
+          new Date(b.slot?.startTime || 0).getTime(),
+      );
+
+    if (upcomingAccepted.length > 0) return upcomingAccepted[0];
+
+    const pending = bookings.filter((b) => b.status === "Pending");
+    return pending[0] || null;
+  }, [bookings, referenceNow]);
+
   return (
     <div className="ih-root min-h-screen bg-slate-50">
       <FontLoader />
@@ -744,23 +865,32 @@ export default function CandidateDashboard() {
         id="dashboard"
         className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6"
       >
-        <WelcomeSection currentUser={currentUser} />
-
-        <StatsGrid />
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-6">
-            <UpcomingInterviewCard />
-            <BrowseInterviewers />
-            <QuickActions />
-            <RecentFeedback />
+        {loading ? (
+          <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white py-20 text-sm text-slate-500">
+            <Loader2 size={18} className="animate-spin text-indigo-600" />
+            Loading your dashboard...
           </div>
+        ) : (
+          <>
+            <WelcomeSection currentUser={currentUser} />
 
-          <div id="profile" className="space-y-6">
-            <ProfileCompletionCard currentUser={currentUser} />
-            <NotificationsPanel />
-          </div>
-        </div>
+            <StatsGrid stats={stats} />
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="lg:col-span-2 space-y-6">
+                <UpcomingInterviewCard booking={highlightedBooking} />
+                <BrowseInterviewers interviewers={interviewers} />
+                <QuickActions />
+                <RecentFeedback />
+              </div>
+
+              <div id="profile" className="space-y-6">
+                <ProfileCompletionCard currentUser={currentUser} />
+                <NotificationsPanel bookings={bookings} />
+              </div>
+            </div>
+          </>
+        )}
         <Footer />
       </main>
     </div>
